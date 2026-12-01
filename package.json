@@ -22,7 +22,7 @@
     "check:full": "pnpm lint && pnpm build && pnpm run audit",
     "qa": "pnpm run check:full",
     "qa:local": "pnpm lint:fix && pnpm qa",
-    "auth:generate": "better-auth generate --config src/lib/auth.ts",
+    "auth:generate": "auth generate --config src/lib/auth.ts",
     "db:generate": "node scripts/run-drizzle.mjs generate",
     "db:push": "node scripts/run-drizzle.mjs push",
     "db:migrate": "node scripts/run-drizzle.mjs migrate",
@@ -41,7 +41,7 @@
     "db:status": "node --experimental-strip-types scripts/db-status.ts"
   },
   "devDependencies": {
-    "@better-auth/cli": "1.4.21",
+    "auth": "1.7.29",
     "@eslint/js": "^10.0.1",
     "@sveltejs/adapter-vercel": "^6.3.1",
     "@sveltejs/kit": "^2.49.1",
@@ -62,19 +62,24 @@
     "typescript-eslint": "^8.56.1",
     "vite": "^7.2.6",
     "vitest": "^4.0.18",
-    "drizzle-kit": "0.31.4"
+    "drizzle-kit": "0.31.10"
   },
   "dependencies": {
     "@vercel/blob": "^2.3.1",
-    "better-auth": "1.4.21",
+    "better-auth": "1.7.29",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
-    "drizzle-orm": "0.41.0",
+    "drizzle-orm": "0.45.2",
     "heic-to": "^1.4.2",
     "lucide-svelte": "^0.562.0",
     "motion": "^12.35.1",
     "postgres": "^3.4.5",
     "tailwind-merge": "^3.4.0",
     "zod": "^4.1.5"
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn@7.0.6": "7.1.0"
+    }
   }
 }
