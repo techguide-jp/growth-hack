@@ -1,7 +1,7 @@
-import { dev } from "$app/environment";
+import { dev } from "$app/env";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { env } from "$env/dynamic/private";
+import * as env from "$app/env/private";
 import * as schema from "$lib/server/db/schema";
 
 const FALLBACK_DATABASE_URL =

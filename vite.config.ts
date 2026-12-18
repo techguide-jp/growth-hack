@@ -1,3 +1,5 @@
+import adapter from "@sveltejs/adapter-vercel";
+import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath, URL } from "node:url";
@@ -17,5 +19,12 @@ export default defineConfig({
       ),
     },
   },
-  plugins: [tailwindcss(), sveltekit()],
+  plugins: [
+    tailwindcss(),
+    sveltekit({
+      adapter: adapter({ split: true }),
+      preprocess: vitePreprocess(),
+      alias: { $lib: "src/lib" },
+    }),
+  ],
 });

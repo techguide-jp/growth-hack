@@ -1,5 +1,5 @@
-import { building } from "$app/environment";
-import type { Handle } from "@sveltejs/kit";
+import { building } from "$app/env";
+import type { Handle } from "@sveltejs/kit/hooks";
 import { auth } from "$lib/auth";
 import { isUserOnboarded } from "$lib/server/account-settings";
 import type { SessionUser } from "$lib/shared/session";

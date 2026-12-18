@@ -1,6 +1,6 @@
 <script lang="ts">
     import { upload } from "@vercel/blob/client";
-    import { browser } from "$app/environment";
+    import { browser } from "$app/env";
     import ProjectFieldErrors from "$lib/components/projects/ProjectFieldErrors.svelte";
     import ProjectHelpTypePicker from "$lib/components/projects/ProjectHelpTypePicker.svelte";
     import ProjectTagInput from "$lib/components/projects/ProjectTagInput.svelte";

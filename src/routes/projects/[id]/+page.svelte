@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { browser } from "$app/environment";
+    import { browser } from "$app/env";
     import ProjectTabs from "$lib/components/projects/ProjectTabs.svelte";
     import SupportPanel from "$lib/components/projects/SupportPanel.svelte";
     import ReactionBar from "$lib/components/shared/ReactionBar.svelte";
