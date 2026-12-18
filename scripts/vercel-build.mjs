@@ -8,9 +8,16 @@ import { createRequire } from "node:module";
 const workspaceRoot = process.cwd();
 const dryRun = process.argv.includes("--dry-run");
 const verbose = dryRun || process.env.VERCEL_BUILD_PATCH_VERBOSE === "1";
-const workspaceRequire = createRequire(path.join(workspaceRoot, "package.json"));
-const adapterPackageJsonPath = workspaceRequire.resolve("@sveltejs/adapter-vercel/package.json");
-const adapterIndexPath = path.join(path.dirname(adapterPackageJsonPath), "index.js");
+const workspaceRequire = createRequire(
+  path.join(workspaceRoot, "package.json"),
+);
+const adapterPackageJsonPath = workspaceRequire.resolve(
+  "@sveltejs/adapter-vercel/package.json",
+);
+const adapterIndexPath = path.join(
+  path.dirname(adapterPackageJsonPath),
+  "index.js",
+);
 const adapterRequire = createRequire(adapterPackageJsonPath);
 
 const pnpmTemporaryPathPatterns = [
@@ -71,7 +78,7 @@ function patchNft() {
   const source = fs.readFileSync(nftPath, "utf8");
 
   const emitDependencyPattern =
-    /async emitDependency\(path, parent, depth = this\.depth\) \{\n(?:        const ignoreSandboxDependency = [^\n]+\n        if \(ignoreSandboxDependency\)\n            return;\n)?        if \(depth < 0\)\n            throw new Error\('invariant - depth option cannot be negative'\);/;
+    /async emitDependency\(path, parent, depth = this\.depth\) \{\n(?: {8}const ignoreSandboxDependency = [^\n]+\n {8}if \(ignoreSandboxDependency\)\n {12}return;\n)? {8}if \(depth < 0\)\n {12}throw new Error\('invariant - depth option cannot be negative'\);/;
   const emitDependencyReplacement = `async emitDependency(path, parent, depth = this.depth) {\n        const ignoreSandboxDependency = parent === '/var/task/sandbox.js';\n        if (ignoreSandboxDependency)\n            return;\n        if (depth < 0)\n            throw new Error('invariant - depth option cannot be negative');`;
 
   const missingFilePattern =
@@ -133,10 +140,17 @@ function createBuildEnvironment() {
   const env = { ...process.env };
   const pathEntries = (env.PATH ?? "").split(path.delimiter);
   env.PATH = pathEntries
-    .filter((entry) => entry && !hasAnyPattern(entry, pnpmTemporaryPathPatterns))
+    .filter(
+      (entry) => entry && !hasAnyPattern(entry, pnpmTemporaryPathPatterns),
+    )
     .join(path.delimiter);
 
-  for (const key of ["npm_execpath", "npm_config_user_agent", "npm_config_node_gyp", "NODE_PATH"]) {
+  for (const key of [
+    "npm_execpath",
+    "npm_config_user_agent",
+    "npm_config_node_gyp",
+    "NODE_PATH",
+  ]) {
     delete env[key];
   }
 
@@ -144,11 +158,15 @@ function createBuildEnvironment() {
 }
 
 async function runBuild() {
-  const child = spawn(process.execPath, ["./node_modules/vite/bin/vite.js", "build"], {
-    cwd: workspaceRoot,
-    env: createBuildEnvironment(),
-    stdio: "inherit",
-  });
+  const child = spawn(
+    process.execPath,
+    ["./node_modules/vite/bin/vite.js", "build"],
+    {
+      cwd: workspaceRoot,
+      env: createBuildEnvironment(),
+      stdio: "inherit",
+    },
+  );
 
   const exitCode = await new Promise((resolve, reject) => {
     child.on("error", reject);

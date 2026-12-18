@@ -4,7 +4,6 @@ import svelte from "eslint-plugin-svelte";
 import tseslint from "typescript-eslint";
 
 import noLegacySvelte5SyntaxRule from "./eslint/rules/no-legacy-svelte5-syntax.mjs";
-import svelteConfig from "./svelte.config.js";
 
 const localPlugin = {
   rules: {
@@ -50,7 +49,6 @@ export default [
         projectService: true,
         extraFileExtensions: [".svelte"],
         parser: tseslint.parser,
-        svelteConfig,
       },
     },
     plugins: {
