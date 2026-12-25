@@ -52,13 +52,11 @@
     class="relative block min-w-0 bg-white rounded-xl shadow-sm border border-gray-200 hover:shadow-md transition-all overflow-hidden group"
 >
     {#if project.images.length > 0}
-        <div class="h-40 bg-gray-100 relative overflow-hidden">
-            <img
-                src={project.images[0]}
-                alt=""
-                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-            />
-        </div>
+        <img
+            src={project.images[0]}
+            alt=""
+            class="w-full aspect-video max-h-64 bg-gray-50 object-contain"
+        />
     {/if}
     <div class="p-4">
         <div class="row mb-3">

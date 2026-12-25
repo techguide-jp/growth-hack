@@ -141,25 +141,21 @@
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex flex-col md:flex-row gap-5 md:gap-8">
             {#if heroImage}
-                <div
-                    class="w-full md:w-1/2 aspect-video bg-gray-100 rounded-xl overflow-hidden shadow-sm relative"
-                >
+                <div class="w-full min-w-0 md:w-1/2">
                     <img
                         src={heroImage}
                         alt={`${project.title} のスクリーンショット`}
-                        class="w-full h-full object-cover"
+                        class="w-full aspect-[8/5] rounded-xl bg-gray-50 object-contain shadow-sm"
                     />
                     {#if project.images.length > 1}
-                        <div
-                            class="absolute inset-x-0 bottom-0 flex gap-2 overflow-x-auto bg-gradient-to-t from-black/60 to-transparent p-3"
-                        >
+                        <div class="mt-2 flex gap-2 overflow-x-auto p-1">
                             {#each project.images as imageUrl, index}
                                 <button
                                     type="button"
-                                    class="overflow-hidden rounded-lg border-2 transition {index ===
+                                    class="shrink-0 overflow-hidden rounded-lg border-2 bg-gray-50 transition {index ===
                                     activeImageIndex
-                                        ? 'border-white shadow-lg'
-                                        : 'border-white/40 opacity-80 hover:opacity-100'}"
+                                        ? 'border-indigo-600 shadow-sm'
+                                        : 'border-gray-200 hover:border-indigo-400'}"
                                     aria-label={"画像" + (index + 1) + "を表示"}
                                     aria-pressed={index === activeImageIndex}
                                     onclick={() => (activeImageIndex = index)}
@@ -167,7 +163,7 @@
                                     <img
                                         src={imageUrl}
                                         alt={`${project.title} のスクリーンショット ${index + 1}`}
-                                        class="h-14 w-24 object-cover"
+                                        class="h-14 w-24 object-contain"
                                     />
                                 </button>
                             {/each}
