@@ -613,7 +613,9 @@ describe("運営・配信と継続記録", () => {
       keys.push(new Headers(init?.headers).get("Idempotency-Key")!);
       expect(JSON.parse(String(init?.body))).toMatchObject({
         subject: "[Growth Hack] 新着メッセージ",
-        text: expect.stringContaining("https://example.test/settings"),
+        text: expect.stringContaining(
+          "https://example.test/settings?section=notifications#notifications",
+        ),
       });
       expect(String(init?.body)).not.toContain("秘密の本文");
       return new Response("{}", { status: keys.length === 1 ? 503 : 200 });

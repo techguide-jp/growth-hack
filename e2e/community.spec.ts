@@ -56,6 +56,49 @@ async function visit(page: Page, path: string) {
   expect((await page.goto(path))?.status(), path).toBe(200);
   expect((await (await hydrated).response())?.ok()).toBeTruthy();
 }
+test("ホームはログイン状態で投稿フォームと紹介を切り替え、見出しの語を分割しない", async ({
+  page,
+}, info) => {
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { name: /継続開発を/ }),
+    ).toBeVisible();
+    await expect(page.getByLabel("進捗本文")).toHaveCount(0);
+    expect(
+      await page
+        .locator("h1 span")
+        .evaluateAll((els) =>
+          els.every(
+            (el) =>
+              el.clientHeight <=
+              parseFloat(getComputedStyle(el).lineHeight) + 1,
+          ),
+        ),
+    ).toBe(true);
+    if (width !== 320)
+      await page.screenshot({ path: info.outputPath(width + "-guest.png") });
+  }
+  await login(page, "u1");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    await visit(page, "/");
+    await expect(page.getByLabel("進捗本文")).toBeInViewport();
+    await expect(
+      page.getByRole("heading", { name: "タイムライン", exact: true }),
+    ).toBeInViewport();
+    await page.screenshot({ path: info.outputPath(width + "-home.png") });
+    const summary = page
+      .locator("main summary")
+      .filter({ hasText: "お知らせ" });
+    await summary.press("Enter");
+    await expect(
+      page.getByText("開発の詰まりポイントを相談投稿で共有してみましょう。"),
+    ).toBeVisible();
+  }
+});
+
 test("タグのキーボード・マウス操作、関連イベント保持、検索と共同開発者投稿", async ({
   page,
 }) => {
@@ -125,7 +168,7 @@ test("支援の記録・受領・通知既読と公開値の確認", async ({ pa
   await login(page, "u3");
   await visit(page, "/notifications");
   await expect(page.getByText("受領が確認されました。")).toBeVisible();
-  await page.getByRole("button", { name: "すべて既読にする" }).click();
+  await page.getByRole("button", { name: "既読にする", exact: true }).click();
   await expect(
     page.locator('header a[href="/notifications"]').first(),
   ).toHaveAccessibleName("通知 未読0件");
@@ -484,6 +527,10 @@ test("スマホのメニューとキーボードで作品を絞り込み、条�
   const menu = page.getByRole("button", { name: "メニュー" });
   await menu.press("Enter");
   await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await menu.press("Enter");
   await page
     .locator("header")
     .getByRole("link", { name: "プロジェクト" })
@@ -504,4 +551,137 @@ test("スマホのメニューとキーボードで作品を絞り込み、条�
   await expect(
     page.getByRole("link", { name: "Growth Hack Platform", exact: true }),
   ).toBeVisible();
+});
+
+test("通知から会話と設定へ移動でき、スマホでも未読・設定の操作領域が見える", async ({
+  page,
+}, info) => {
+  await login(page, "u1");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, "/");
+  const bell = page.locator('header a[href="/notifications"]');
+  await expect(bell).toBeInViewport();
+  await expect(bell).toHaveAccessibleName(/通知 未読[1-9]/);
+  await expect(bell.locator("span.bg-rose-600")).toBeVisible();
+  await bell.click();
+  const conversation = page
+    .getByRole("link", { name: "会話を開く" })
+    .and(page.locator('[href="/messages/cv1"]'))
+    .first();
+  await expect(conversation).toBeVisible();
+  await page.screenshot({ path: info.outputPath("390-notifications.png") });
+  await conversation.click();
+  await expect(page).toHaveURL(/\/messages\/cv1$/);
+  const shortcuts = page.getByRole("navigation", { name: "ショートカット" });
+  await shortcuts.getByRole("link", { name: /通知 未読/ }).click();
+  await page.getByRole("link", { name: "通知設定", exact: true }).click();
+  const heading = page.getByRole("heading", { name: "通知設定", exact: true });
+  await expect(heading).toBeInViewport();
+  await expect(page).toHaveURL(
+    /settings\?section=notifications#notifications$/,
+  );
+  const email = page.getByLabel("メッセージのメール通知");
+  const target = email.locator("..");
+  for (const width of [390, 320, 1440]) {
+    await page.setViewportSize({ width, height: width === 320 ? 740 : 844 });
+    await expect(heading).toBeInViewport();
+    expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(64);
+    for (const name of ["アプリ内", "メール"]) {
+      const column = page.getByRole("columnheader", { name, exact: true });
+      expect((await column.boundingBox())!.height).toBeLessThan(44);
+    }
+    const box = (await target.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    if (width === 390)
+      await page.screenshot({ path: info.outputPath("390-settings.png") });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const initial = await email.isChecked();
+  await target.click({ position: { x: 5, y: 6 } });
+  expect(await email.isChecked()).toBe(!initial);
+  await email.press("Space");
+  expect(await email.isChecked()).toBe(initial);
+  await visit(page, "/settings?section=notifications");
+  await expect(heading).toBeInViewport();
+  await shortcuts.getByRole("link", { name: /通知 未読/ }).click();
+  await page.getByRole("button", { name: "すべて既読にする" }).click();
+  await expect(bell).toHaveAccessibleName("通知 未読0件");
+  await expect(
+    page.getByRole("status").filter({ hasText: "未読はありません" }),
+  ).toBeVisible();
+  await page.context().clearCookies();
+  await page.goto("/settings?section=notifications#notifications");
+  await expect(page).toHaveURL(/\/login\?/);
+  expect(new URL(page.url()).searchParams.get("next")).toBe(
+    "/settings?section=notifications",
+  );
+});
+
+test("スマホの下部ナビとタブレットのヘッダーから会話・投稿を開ける", async ({
+  page,
+}, info) => {
+  await login(page, "u1");
+  await visit(page, "/messages");
+  for (const width of [320, 390, 768, 1024, 1094, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const header = page.locator("header");
+    expect((await header.boundingBox())!.height).toBeLessThanOrEqual(66);
+    await expect(header.getByRole("button", { name: "メニュー" })).toHaveCount(
+      width < 1280 ? 1 : 0,
+    );
+    const list = await page
+      .getByRole("heading", { name: "会話一覧" })
+      .boundingBox();
+    const create = await page
+      .getByRole("heading", { name: "会話を始める" })
+      .boundingBox();
+    expect(list!.y).toBeLessThan(create!.y);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    if ([1024, 390].includes(width))
+      await page.screenshot({ path: info.outputPath(width + "-messages.png") });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const shortcuts = page.getByRole("navigation", { name: "ショートカット" });
+  await expect(shortcuts.getByRole("link")).toHaveCount(5);
+  await shortcuts.getByRole("link", { name: "投稿", exact: true }).click();
+  await expect(page).toHaveURL(/\/#post$/);
+  const input = page.getByLabel("進捗本文");
+  await expect(input).toBeInViewport();
+  const send = page.getByRole("button", { name: "投稿する", exact: true });
+  expect(
+    (await send.boundingBox())!.y + (await send.boundingBox())!.height,
+  ).toBeLessThan((await shortcuts.boundingBox())!.y);
+  const progress = "スマホから進捗を投稿できるようになりました。";
+  await input.fill(progress);
+  await page.route(
+    "**/api/timeline",
+    (route) =>
+      route.fulfill({
+        status: 503,
+        json: { message: "投稿を再試行してください。" },
+      }),
+    { times: 1 },
+  );
+  await send.click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "投稿を再試行してください。" }),
+  ).toBeVisible();
+  await expect(input).toHaveValue(progress);
+  await send.click();
+  await expect(input).toHaveValue("");
+  await expect(page.getByText("投稿しました。", { exact: true })).toBeVisible();
+  await expect(
+    page.locator("main").getByText(progress, { exact: true }).first(),
+  ).toBeVisible();
+  await page.context().clearCookies();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /継続開発を/ })).toBeVisible();
+  await expect(page.getByText(progress, { exact: true }).first()).toBeVisible();
+  await page.screenshot({ path: info.outputPath("1440-public.png") });
 });

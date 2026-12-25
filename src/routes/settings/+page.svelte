@@ -1,16 +1,11 @@
 <script lang="ts">
     import ApiForm from "$lib/components/shared/ApiForm.svelte";
     import type { NotificationRuleId, NotificationSettingsPayload } from "$lib/shared/settings";
-    import { notificationSettingsInputSchema } from "$lib/shared/settings";
+    import { notificationSettingsInputSchema, NOTIFICATION_SETTINGS_PATH } from "$lib/shared/settings";
+    import { page } from "$app/state";
     import { Bell, Save, Rocket, Heart, Users, Calendar } from "lucide-svelte";
     import type { PageProps } from "./$types";
 
-    type NotificationRule = {
-        id: NotificationRuleId;
-        label: string;
-        inApp: boolean;
-        email: boolean;
-    };
     type SettingsFormValues = {
         focusModes?: string[];
         notificationSettings?: NotificationSettingsPayload | null;
@@ -18,6 +13,11 @@
 
     let { data, form }: PageProps = $props();
     let saving = $state("");
+    const notificationsFirst = $derived(page.url.searchParams.get("section") === "notifications");
+    const channels = [
+        { id: "inApp", label: "アプリ内" },
+        { id: "email", label: "メール" },
+    ] as const;
 
     const MODES = [
         { id: "post", label: "作品を投稿したい", icon: Rocket },
@@ -105,12 +105,15 @@
     });
 </script>
 
-<div class="max-w-5xl mx-auto py-8 space-y-8">
+<svelte:head><title>{notificationsFirst ? "通知設定" : "設定"} | Growth Hack</title></svelte:head>
+
+<div class="max-w-5xl mx-auto space-y-6">
     <div>
         <h1 class="text-3xl font-bold text-gray-900">設定</h1>
         <p class="text-gray-500 mt-1">公開プロフィール、作業状況、フォーカスと通知を設定できます。</p>
     </div>
 
+    {#if notificationsFirst}{@render notificationPanel()}{/if}
     <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
         <section id="profile" class="panel scroll-mt-20">
             <h2 class="section-title">公開プロフィール</h2>
@@ -168,8 +171,8 @@
             </ApiForm>
         </section>
     </div>
-    <section class="bg-white rounded-xl border border-gray-200 p-6">
-        <form method="POST" onsubmit={() => (saving = "focus")} aria-busy={saving === "focus"}>
+    <section id="focus" class="panel scroll-mt-20">
+        <form method="POST" action="/settings#focus" onsubmit={() => (saving = "focus")} aria-busy={saving === "focus"}>
             <input type="hidden" name="intent" value="focus" />
             <input type="hidden" name="focusModes" value={serializedFocusModes} />
 
@@ -212,9 +215,14 @@
         </form>
     </section>
 
-    <section class="bg-white rounded-xl border border-gray-200 p-6">
+    {#if !notificationsFirst}{@render notificationPanel()}{/if}
+</div>
+
+{#snippet notificationPanel()}
+    <section id="notifications" class="panel scroll-mt-20" aria-labelledby="notifications-title" tabindex="-1">
         <form
             method="POST"
+            action={NOTIFICATION_SETTINGS_PATH}
             onsubmit={() => (saving = "notifications")}
             aria-busy={saving === "notifications"}
         >
@@ -222,86 +230,73 @@
             <input type="hidden" name="notificationSettings" value={serializedNotificationSettings} />
 
             <div class="flex items-center justify-between mb-4">
-                <h2 class="text-xl font-bold text-gray-900 flex items-center">
+                <h2 id="notifications-title" class="text-xl font-bold text-gray-900 flex items-center">
                     <Bell class="w-5 h-5 mr-2 text-indigo-600" />
                     通知設定
                 </h2>
                 <button
                     type="submit"
                     disabled={saving !== ""}
-                    class="inline-flex items-center px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700"
+                    class="primary min-w-24"
                 >
                     <Save class="w-4 h-4 mr-1.5" />
                     {saving === "notifications" ? "保存中…" : "保存"}
                 </button>
             </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="border-b border-gray-200 text-left text-gray-500">
-                            <th class="py-2 pr-4 font-medium">通知種別</th>
-                            <th class="py-2 pr-4 font-medium">アプリ内</th>
-                            <th class="py-2 font-medium">メール</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {#each notificationRules as rule, index}
-                            <tr class="border-b border-gray-100 last:border-b-0">
-                                <td class="py-3 pr-4 font-medium text-gray-800">
-                                    {rule.label}
-                                </td>
-                                <td class="py-3 pr-4">
-                                    <input
-                                        type="checkbox"
-                                        aria-label={rule.label + "のアプリ内通知"}
-                                        checked={rule.inApp}
-                                        onchange={(event) =>
-                                            updateRule(
-                                                index,
-                                                "inApp",
-                                                (event.currentTarget as HTMLInputElement).checked,
-                                            )}
-                                    />
-                                </td>
-                                <td class="py-3">
-                                    <input
-                                        type="checkbox"
-                                        aria-label={rule.label + "のメール通知"}
-                                        checked={rule.email}
-                                        onchange={(event) =>
-                                            updateRule(
-                                                index,
-                                                "email",
-                                                (event.currentTarget as HTMLInputElement).checked,
-                                            )}
-                                    />
-                                </td>
-                            </tr>
+            {#if notificationError}
+                <p role="alert" class="text-sm text-rose-700 mb-3">{notificationError}</p>
+            {/if}
+            {#if notificationSaved}
+                <p role="status" class="text-sm text-emerald-800 mb-3">通知設定を保存しました。</p>
+            {/if}
+            <table class="w-full table-fixed text-sm">
+                <thead>
+                    <tr class="border-b border-gray-200 text-gray-600">
+                        <th scope="col" class="py-2 text-left font-medium">通知種別</th>
+                        {#each channels as channel}
+                            <th scope="col" class="w-16 sm:w-28 whitespace-nowrap py-2 font-medium">{channel.label}</th>
                         {/each}
-                    </tbody>
-                </table>
-            </div>
+                    </tr>
+                </thead>
+                <tbody>
+                    {#each notificationRules as rule, index}
+                        <tr class="border-b border-gray-100 last:border-b-0">
+                            <th scope="row" class="py-3 pr-2 text-left font-medium text-gray-800 text-pretty">
+                                {rule.label}
+                            </th>
+                            {#each channels as channel}
+                                <td>
+                                    <label class="flex min-h-12 cursor-pointer items-center justify-center rounded-lg hover:bg-indigo-50">
+                                        <input
+                                            class="size-5 cursor-pointer accent-indigo-600"
+                                            type="checkbox"
+                                            aria-label={rule.label + "の" + channel.label + "通知"}
+                                            checked={rule[channel.id]}
+                                            disabled={saving !== ""}
+                                            onchange={(event) => updateRule(index, channel.id, event.currentTarget.checked)}
+                                        />
+                                    </label>
+                                </td>
+                            {/each}
+                        </tr>
+                    {/each}
+                </tbody>
+            </table>
 
             <div class="mt-6 flex flex-wrap items-center gap-3 text-sm">
                 <span class="font-medium text-gray-700">ダイジェスト配信の希望（現在は設定のみ）</span>
                 <select
                     aria-label="ダイジェスト配信の希望頻度"
                     bind:value={notificationSettings.digestFrequency}
-                    class="rounded-md border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500"
+                    disabled={saving !== ""}
+                    class="field"
                 >
                     <option value="none">希望しない</option>
                     <option value="daily">日次（将来実装）</option>
                     <option value="weekly">週次（将来実装）</option>
                 </select>
             </div>
-
-            {#if notificationError}
-                <p class="text-sm text-red-600 mt-3">{notificationError}</p>
-            {/if}
-            {#if notificationSaved}
-                <p class="text-sm text-green-600 mt-3">通知設定を保存しました。</p>
-            {/if}
         </form>
     </section>
-</div>
+{/snippet}

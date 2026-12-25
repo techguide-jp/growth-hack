@@ -18,6 +18,7 @@
         initialEvent?: string;
         initialProject?: string;
         invalidateKey?: string;
+        compact?: boolean;
     }
 
     let {
@@ -26,6 +27,7 @@
         initialEvent = "",
         initialProject = "",
         invalidateKey = TIMELINE_INVALIDATION_KEY,
+        compact = false,
     }: Props = $props();
 
     let type: UserTimelinePostType = $state("progress");
@@ -36,6 +38,7 @@
     let selectedEventId = $state((() => initialEvent)());
     let errorMessage = $state("");
     let isSubmitting = $state(false);
+    let posted = $state(false);
 
     let loginHref = $derived(
         `/login?next=${encodeURIComponent(`${page.url.pathname}${page.url.search}`)}`,
@@ -46,19 +49,19 @@
             id: "progress",
             label: "進捗",
             icon: Rocket,
-            color: "text-green-600 bg-green-50",
+            color: "text-green-800 bg-green-50",
         },
         {
             id: "question",
             label: "相談",
             icon: HelpCircle,
-            color: "text-orange-600 bg-orange-50",
+            color: "text-orange-800 bg-orange-50",
         },
         {
             id: "showcase",
             label: "見せびらかし",
             icon: Trophy,
-            color: "text-yellow-600 bg-yellow-50",
+            color: "text-yellow-800 bg-yellow-50",
         },
     ] as const;
 
@@ -70,6 +73,7 @@
         }
 
         errorMessage = "";
+        posted = false;
         isSubmitting = true;
         let saved = false;
 
@@ -103,6 +107,7 @@
             selectedProjectId = initialProject;
             selectedEventId = initialEvent;
             await invalidate(invalidateKey);
+            posted = true;
         } catch {
             errorMessage = saved
                 ? "投稿を保存しました。再読み込みすると最新の内容を確認できます。"
@@ -113,57 +118,63 @@
     }
 </script>
 
-<div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-6">
+<div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4" class:mb-6={!compact}>
     <div class="flex gap-2 mb-4">
         {#each TYPES as t}
             <button
                 class={clsx(
-                    "flex-1 flex items-center justify-center gap-1 sm:gap-2 py-2.5 rounded-lg border text-xs sm:text-base font-medium transition-all",
+                    "flex-1 flex items-center justify-center gap-1 sm:gap-2 min-h-11 rounded-lg border text-xs sm:text-sm font-semibold transition-colors",
                     type === t.id
                         ? `${t.color} border-current ring-1 ring-inset`
                         : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50",
                 )}
                 aria-pressed={type === t.id}
                 disabled={isSubmitting}
-                onclick={() => (type = t.id)}
+                onclick={() => {
+                    type = t.id;
+                    errorMessage = "";
+                    posted = false;
+                }}
             >
-                <t.icon class="w-4 h-4" />
+                <t.icon class="w-4 h-4 max-[360px]:hidden" />
                 {t.label}
             </button>
         {/each}
     </div>
 
-    {#if $sessionUser}
-        <form method="post" onsubmit={handleSubmit} class="space-y-3">
-            {#if projects.length > 0}
-                <div>
+    {#if page.data.me}
+        <form method="post" onsubmit={handleSubmit} oninput={() => (posted = false)} aria-busy={isSubmitting}>
+          <fieldset class="min-w-0 space-y-3" disabled={isSubmitting || !$sessionUser}>
+            {#if projects.length > 0 || events.length}
+              <div class="flex flex-col gap-2 sm:flex-row">
+                {#if projects.length > 0}
                     <select
                         aria-label="関連するプロジェクト"
                         bind:value={selectedProjectId}
-                        class="field w-full"
+                        class="field min-w-0 w-full"
                     >
                         <option value="">作品を選択（任意）</option>
                         {#each projects as project}
                             <option value={project.id}>{project.title}</option>
                         {/each}
                     </select>
-                </div>
-            {/if}
-
-            {#if events.length}
-                <select class="field w-full" aria-label="関連するイベント" bind:value={selectedEventId}>
-                    <option value="">イベントを選択（任意）</option>
-                    {#each events as event}<option value={event.id}>{event.title}</option>{/each}
-                </select>
+                {/if}
+                {#if events.length}
+                    <select class="field min-w-0 w-full" aria-label="関連するイベント" bind:value={selectedEventId}>
+                        <option value="">イベントを選択（任意）</option>
+                        {#each events as event}<option value={event.id}>{event.title}</option>{/each}
+                    </select>
+                {/if}
+              </div>
             {/if}
 
             {#if type === "progress"}
                 <textarea
                     bind:value={body}
                     aria-label="進捗本文"
-                    placeholder="今日やったこと、次やること..."
-                    rows="3"
-                    class="block w-full rounded-md border p-3 border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+                    placeholder="今日進めたことや、次にやりたいことを共有しましょう"
+                    rows={compact ? 2 : 3}
+                    class="field block w-full resize-y"
                 ></textarea>
             {:else if type === "showcase"}
                 <input
@@ -251,18 +262,20 @@
             {/if}
 
             {#if errorMessage}
-                <p class="text-sm text-rose-600">{errorMessage}</p>
+                <p role="alert" class="text-sm text-rose-700">{errorMessage}</p>
             {/if}
 
-            <div class="flex justify-end pt-2">
+            <div class="flex items-center justify-end gap-3">
+                {#if posted}<span class="text-sm text-emerald-800" role="status">投稿しました。</span>{/if}
                 <button
                     type="submit"
                     disabled={isSubmitting}
-                    class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                    class="primary min-w-24"
                 >
                     {isSubmitting ? "送信中..." : "投稿する"}
                 </button>
             </div>
+          </fieldset>
         </form>
     {:else}
         <div class="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-6 text-center">
