@@ -1,5 +1,6 @@
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -101,6 +102,8 @@ export const users = pgTable("users", {
   id: text("id").primaryKey(),
   email: text("email").notNull().unique(),
   displayName: text("display_name").notNull(),
+  bio: text("bio").notNull().default(""),
+  website: text("website"),
   avatarUrl: text("avatar_url"),
   role: userRole("role").notNull().default("user"),
   emailVerified: boolean("email_verified").notNull().default(false),
@@ -262,6 +265,7 @@ export const projects = pgTable(
     repoUrl: text("repo_url"),
     demoUrl: text("demo_url"),
     status: projectStatus("status").notNull().default("draft"),
+    firstPublishedAt: timestamp("first_published_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -708,6 +712,7 @@ export const conversations = pgTable(
   {
     id: text("id").primaryKey(),
     type: conversationType("type").notNull(),
+    threadKey: text("thread_key").unique(),
     projectId: text("project_id").references(() => projects.id, {
       onDelete: "cascade",
     }),
@@ -843,6 +848,53 @@ export const timelinePosts = pgTable(
   }),
 );
 
+export const goals = pgTable(
+  "project_goals",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description"),
+    dueDate: date("due_date"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("goals_project_idx").on(table.projectId, table.createdAt)],
+);
+
+export const goalCheers = pgTable(
+  "goal_cheers",
+  {
+    goalId: text("goal_id")
+      .notNull()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.goalId, table.userId] })],
+);
+
+export const postingLimits = pgTable(
+  "posting_limits",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    category: text("category").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+    hits: integer("hits").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.category] })],
+);
+
 export const activityEvents = pgTable(
   "activity_events",
   {
@@ -920,6 +972,14 @@ export const emailOutbox = pgTable(
       .notNull()
       .defaultNow(),
     sentAt: timestamp("sent_at", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastError: text("last_error"),
+    recipientUserId: text("recipient_user_id").references(() => users.id, {
+      onDelete: "cascade",
+    }),
   },
   (table) => ({
     statusCreatedAtIndex: index("email_outbox_status_created_at_idx").on(

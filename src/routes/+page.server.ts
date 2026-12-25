@@ -1,3 +1,7 @@
+import { notices } from "$lib/server/community/events";
+import { activitySummary } from "$lib/server/community/activity";
+import { openProjects } from "$lib/server/community/collaboration";
+import { listPublishedEvents } from "$lib/server/repositories/discovery";
 import type { PageServerLoad } from "./$types";
 import { listProjects } from "$lib/server/repositories/projects";
 import { listTimelinePosts } from "$lib/server/repositories/timeline";
@@ -13,11 +17,15 @@ export const load: PageServerLoad = async (event) => {
     }),
     listProjects({
       statuses: ["published"],
-      limit: 3,
+      limit: 4,
     }),
   ]);
 
   return {
+    events: (await listPublishedEvents()).slice(0, 4),
+    openings: await openProjects(),
+    activity: activitySummary(recentPosts, 5),
+    notices: (await notices()).slice(0, 3),
     recentPosts,
     recentProjects,
   };

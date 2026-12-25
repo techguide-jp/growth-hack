@@ -6,6 +6,7 @@ import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  server: process.env.APP_ENV === "e2e" ? { watch: null, hmr: false } : {},
   resolve: {
     alias: {
       // better-auth always imports telemetry, even when telemetry is disabled.
@@ -22,7 +23,8 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     sveltekit({
-      adapter: adapter({ split: true }),
+      // APIごとに認証・DB依存を複製しないよう、同じ実行設定のルートをまとめる。
+      adapter: adapter(),
       preprocess: vitePreprocess(),
       alias: { $lib: "src/lib" },
     }),

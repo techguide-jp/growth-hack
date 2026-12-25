@@ -15,6 +15,9 @@ export default [
   {
     ignores: [
       ".svelte-kit/**",
+      "other/**",
+      "playwright-report/**",
+      "test-results/**",
       ".vercel/**",
       "build/**",
       "dist/**",

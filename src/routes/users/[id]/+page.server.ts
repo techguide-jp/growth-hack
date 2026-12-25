@@ -1,3 +1,7 @@
+import { error } from "@sveltejs/kit";
+import { followStats } from "$lib/server/community/social";
+import { currentPresence, activityStats } from "$lib/server/community/activity";
+import { listProjectChoices } from "$lib/server/repositories/discovery";
 import { and, eq, inArray } from "drizzle-orm";
 import type { PageServerLoad } from "./$types";
 import { getUserPreferencesState } from "$lib/server/account-settings";
@@ -18,6 +22,8 @@ export const load: PageServerLoad = async (event) => {
       id: users.id,
       email: users.email,
       name: users.displayName,
+      bio: users.bio,
+      website: users.website,
       avatarUrl: users.avatarUrl,
     })
     .from(users)
@@ -25,13 +31,7 @@ export const load: PageServerLoad = async (event) => {
     .limit(1);
 
   if (!profileRecord) {
-    return {
-      profile: null,
-      userProjects: [],
-      recentPosts: [],
-      focusModes: [],
-      totalConfirmedSupport: 0,
-    };
+    throw error(404, "ユーザーが見つかりません。");
   }
 
   const [preferences, userProjects, recentPosts] = await Promise.all([
@@ -69,6 +69,12 @@ export const load: PageServerLoad = async (event) => {
   );
 
   return {
+    followers: await followStats("user", userId, event.locals.user?.id),
+    stats: await activityStats({ userId }),
+    presence: await currentPresence(userId),
+    joined: (await listProjectChoices(userId)).filter(
+      (p) => !userProjects.some((m) => m.id === p.id),
+    ),
     profile: {
       ...profileRecord,
       email: isOwnProfile ? profileRecord.email : null,

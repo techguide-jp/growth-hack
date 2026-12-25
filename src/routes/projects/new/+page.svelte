@@ -1,7 +1,6 @@
 <script lang="ts">
     import ProjectEditorForm from "$lib/components/projects/ProjectEditorForm.svelte";
     import type { PageProps } from "./$types";
-    import type { MediaStorageDriver } from "$lib/shared/media/config";
     import type { ProjectFormSubmissionState } from "$lib/shared/project-form";
     import { ArrowLeft } from "lucide-svelte";
 
@@ -24,6 +23,7 @@
     </section>
 
     <ProjectEditorForm
+        choices={data.choices}
         mode="create"
         form={form as ProjectFormSubmissionState | undefined}
         uploadContext={{

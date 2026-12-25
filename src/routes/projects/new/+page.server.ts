@@ -1,3 +1,5 @@
+import { CommunityError } from "$lib/server/community/access";
+import { editorChoices } from "$lib/server/repositories/discovery";
 import { fail, redirect } from "@sveltejs/kit";
 import type { Actions, PageServerLoad } from "./$types";
 import { requireOnboarded } from "$lib/server/auth/guards";
@@ -23,11 +25,12 @@ import {
   validateProjectScreenshots,
 } from "$lib/server/projects/screenshots";
 
-export const load: PageServerLoad = (event) => {
+export const load: PageServerLoad = async (event) => {
   const user = requireOnboarded(event);
 
   return {
     draftProjectId: crypto.randomUUID(),
+    choices: await editorChoices(),
     mediaUpload: {
       ...getMediaUploadConfig(),
       userId: user.id,
@@ -174,12 +177,19 @@ export const actions: Actions = {
       });
     }
 
-    const project = await createProject(user.id, result.data, {
-      projectId: draftProjectIdResult.data,
-      uploaderUserId: user.id,
-      screenshotFiles,
-      stagedImageUrls: validatedUploadedImageUrls.imageUrls,
-    });
+    let project;
+    try {
+      project = await createProject(user.id, result.data, {
+        projectId: draftProjectIdResult.data,
+        uploaderUserId: user.id,
+        screenshotFiles,
+        stagedImageUrls: validatedUploadedImageUrls.imageUrls,
+      });
+    } catch (error) {
+      if (error instanceof CommunityError)
+        return fail(400, { message: error.message, values });
+      throw error;
+    }
 
     if (!project) {
       return fail(500, {

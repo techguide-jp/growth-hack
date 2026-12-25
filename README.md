@@ -12,7 +12,11 @@ Growth Hach は、発表後に止まりがちな個人・小規模チームの�
 - 5 種類のリアクションで称賛・応援できる
 - ユーザ同士の DM とプロジェクト単位の会話を扱える
 - 外部支援リンクと、受領側確定型の支援記録を扱える
-- 管理者はイベントや告知を管理できる
+- 管理者はイベントの下書き・編集・公開、全体とイベント向けの告知配信、活動数・メール状況の確認ができる
+- 募集から参加申請を承認すると、共同開発者は作品を選んで投稿し、更新やゴール、メンバーの会話に参加できる
+- プロフィールでは活動グラフ、連続日数、バッジを確認できる。設定から自己紹介・作業状況・通知・フォーカスを変更できる
+
+画面のデータは PostgreSQL から読み込みます。ログインには Google または GitHub の OAuth 設定が必要です。サービス独自のパスワードは使いません。外部決済や日次・週次のダイジェスト配信は対象外です。
 
 ## 技術スタック
 
@@ -22,11 +26,11 @@ Growth Hach は、発表後に止まりがちな個人・小規模チームの�
 - PostgreSQL / Drizzle ORM / Drizzle Kit
 - Vercel Adapter
 - Vercel Blob またはローカルファイル保存
-- Vitest / svelte-check / ESLint / Prettier
+- Vitest / PGlite / Playwright / svelte-check / ESLint / Prettier
 
 ## セットアップ
 
-Node.js 22 系と pnpm を使います。pnpm のバージョンは `packageManager` に固定されています。
+Node.js 24 と pnpm 10.30.2 で動作確認します。pnpm のバージョンは `packageManager` に固定されています。
 
 ```bash
 pnpm install
@@ -47,9 +51,13 @@ ADMIN_EMAILS=
 MEDIA_STORAGE_DRIVER=local
 BLOB_READ_WRITE_TOKEN=
 VERCEL_BLOB_CALLBACK_URL=
+NOTIFICATION_EMAIL_ENABLED=false
+NOTIFICATION_FROM=
+RESEND_API_KEY=
+CRON_SECRET=
 ```
 
-DB を用意して、マイグレーションと seed を流します。
+ローカル専用の空の PostgreSQL データベースを作成してから、マイグレーションを適用します。サンプル投入は任意です。既存データや本番で seed を実行しないでください。
 
 ```bash
 pnpm db:migrate
@@ -80,23 +88,46 @@ OAuth provider 側の callback URL は、ローカルでは次を登録してく
 
 ## よく使うコマンド
 
-| コマンド           | 用途                                |
-| ------------------ | ----------------------------------- |
-| `pnpm dev`         | Vite 開発サーバと認証プロキシを起動 |
-| `pnpm build`       | production build                    |
-| `pnpm preview`     | build 結果をローカル preview        |
-| `pnpm check`       | SvelteKit sync と svelte-check      |
-| `pnpm lint`        | check、ESLint、Prettier check       |
-| `pnpm test`        | Vitest                              |
-| `pnpm format`      | Prettier で整形                     |
-| `pnpm qa`          | lint、build、audit                  |
-| `pnpm db:generate` | Drizzle migration 生成              |
-| `pnpm db:migrate`  | migration 適用                      |
-| `pnpm db:seed`     | サンプルデータ投入                  |
-| `pnpm db:status`   | DB 状態確認                         |
-| `pnpm db:query`    | SQL 実行補助                        |
+| コマンド           | 用途                                        |
+| ------------------ | ------------------------------------------- |
+| `pnpm dev`         | Vite 開発サーバと認証プロキシを起動         |
+| `pnpm build`       | production build                            |
+| `pnpm preview`     | build 結果をローカル preview                |
+| `pnpm check`       | SvelteKit sync と svelte-check              |
+| `pnpm lint`        | check、ESLint、Prettier check               |
+| `pnpm test`        | Vitest の単体テストと PGlite のDB統合テスト |
+| `pnpm test:e2e`    | ローカル限定の認証済みブラウザ回帰試験      |
+| `pnpm format`      | Prettier で整形                             |
+| `pnpm qa`          | lint、build、audit                          |
+| `pnpm db:generate` | Drizzle migration 生成                      |
+| `pnpm db:migrate`  | migration 適用                              |
+| `pnpm db:seed`     | サンプルデータ投入                          |
+| `pnpm db:status`   | DB 状態確認                                 |
+| `pnpm db:query`    | SQL 実行補助                                |
 
 本番相当の DB 操作には `:prod` 付き script を使います。これらは `APP_ENV=production` で `.env.production` を読みます。
+
+## 回帰確認
+
+```bash
+pnpm exec playwright install chromium
+pnpm lint
+pnpm test
+pnpm test:e2e
+pnpm build
+pnpm audit
+```
+
+- `pnpm test` は本番用SQLで移行前の作品を含むメモリ上のDBを構築します。初回公開、下書きへの変更、イベント関連、権限、会話、支援、配信設定、リトライなどを検証します。
+- `pnpm test:e2e` は 127.0.0.1 の 56491 番で使い捨てDB、54219 番でテスト用サーバーを起動します。既存のDB設定は使いません。マイグレーションと seed を実行し、テスト専用の Better Auth でセッションを作成します。一般ユーザー、運営者、ゲストの画面・権限を Playwright Chromium で確認します。スクリーンショットは `test-results/` に保存します。
+- CI はプルリクエストと main への反映時に上記試験と Vercel 向けビルドを行います。実際の Google / GitHub 認可、Blob 保存とメール受信は別途、対象環境で確認します。
+
+## 運用
+
+- `ADMIN_EMAILS` に管理者のメールアドレスをカンマ区切りで指定します。初回登録時にロールが決まり、既存ユーザーのロール変更には反映されません。
+- 通知は対象者の設定に従いアプリ内と送信待ちに振り分けます。メールを有効化する場合は配信元 `NOTIFICATION_FROM`、`RESEND_API_KEY`、サイトの正規URL `BETTER_AUTH_URL` を設定し、`NOTIFICATION_EMAIL_ENABLED=true` にします。本人確認済みの宛先だけに送ります。
+- 再送ワーカーは `GET /api/cron/outbox`。サーバーに `CRON_SECRET` を設定し、Authorization の Bearer 認証を使用します。Vercel では毎日 UTC 0時に再試行します。短い再送間隔が必要な環境では同じエンドポイントを分単位でも実行できます。送信設定が無効な間もキューが残るため、有効化前に古い待機分と宛先を確認してください。
+- 本番配備時は DB のバックアップを確認し、0003 と 0004 を含むマイグレーション適用後にアプリを切り替えます。詳細は[運用と検証手順](docs/19_運用と回帰確認.md)を参照してください。
 
 ## 画像保存
 
@@ -132,6 +163,8 @@ docs/                       仕様・API・DB・画面・OAuth などの設計�
 - `/onboarding`: 初回フォーカス選択
 - `/dashboard`: ダッシュボード
 - `/messages`, `/messages/[id]`: 会話一覧・会話スレッド
+- `/notifications` で通知と既読状態を管理
+- `/terms`、`/privacy` で利用規約とデータの取扱いを確認
 - `/settings`: 設定
 - `/admin`: 管理画面
 - `/api/**`: API endpoints
@@ -145,7 +178,7 @@ docs/                       仕様・API・DB・画面・OAuth などの設計�
 - [docs/05_component_design.md](docs/05_component_design.md): component 設計
 - [docs/09_oauth_setup.md](docs/09_oauth_setup.md): OAuth 設定手順
 - [docs/10\_画像機能移設ガイド.md](docs/10_画像機能移設ガイド.md): 画像機能の移設ガイド
-- [docs/17\_本プロジェクト画像実装.md](docs/17_本プロジェクト画像実装.md): 本プロジェクトの画像実装メモ
+- [コミュニティ機能の設計と実装計画](docs/18_コミュニティ実装計画.md)
 
 ## 開発時の注意
 

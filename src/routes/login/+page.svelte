@@ -66,6 +66,7 @@
                 </button>
             {/each}
         </div>
+        <p class="mt-5 text-xs text-gray-600">ログイン前に<a href="/terms" class="link">利用規約</a>と<a href="/privacy" class="link">プライバシーポリシー</a>をご確認ください。</p>
         {#if errorMessage}
             <p class="mt-4 text-sm text-red-600">{errorMessage}</p>
         {/if}

@@ -1,187 +1,107 @@
 <script lang="ts">
-    import { Shield, Megaphone, Calendar, Send } from "lucide-svelte";
-    import { MOCK_EVENTS } from "$lib/stores/mock/events";
-
-    type Announcement = {
-        id: string;
-        title: string;
-        body: string;
-        targetType: "all" | "event";
-        eventId?: string;
-        publishedAt: string;
-    };
-
-    let title = $state("");
-    let body = $state("");
-    let targetType: "all" | "event" = $state("all");
-    let targetEventId = $state(MOCK_EVENTS[0]?.id ?? "");
-    let error = $state("");
-
-    let announcements: Announcement[] = $state([
-        {
-            id: "ann-1",
-            title: "今週の投稿テーマ",
-            body: "開発の詰まりポイントを相談投稿で共有してみましょう。",
-            targetType: "all",
-            publishedAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
-        },
-    ]);
-
-    function getEventTitle(eventId?: string) {
-        if (!eventId) return "全体";
-        return MOCK_EVENTS.find((event) => event.id === eventId)?.title ?? "イベント";
-    }
-
-    function publishAnnouncement() {
-        if (!title.trim() || !body.trim()) {
-            error = "タイトルと本文を入力してください。";
-            return;
-        }
-        error = "";
-        announcements = [
-            {
-                id: crypto.randomUUID(),
-                title: title.trim(),
-                body: body.trim(),
-                targetType,
-                eventId: targetType === "event" ? targetEventId : undefined,
-                publishedAt: new Date().toISOString(),
-            },
-            ...announcements,
-        ];
-        title = "";
-        body = "";
-        targetType = "all";
-    }
-
-    function formatDate(value: string) {
-        return new Intl.DateTimeFormat("ja-JP", {
-            year: "numeric",
-            month: "2-digit",
-            day: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-        }).format(new Date(value));
-    }
+  import type { PageProps } from "./$types";
+  let { data }: PageProps = $props();
+  import EventForm from "$lib/components/events/EventForm.svelte";
+  import ApiForm from "$lib/components/shared/ApiForm.svelte";
+  import { when } from "$lib/shared/dates";
+  const names = {
+    projects: "全作品",
+    published: "公開作品",
+    progress: "進捗",
+    questions: "相談",
+    solved: "解決・ベスト回答",
+    direct: "個人DM",
+    active: "作品会話（30日）",
+    yen: "受領額（円）",
+    posts: "投稿",
+    updates: "更新",
+    support: "受領確定",
+    messages: "メッセージ",
+    queued: "メール待機",
+    failed: "メール失敗",
+  };
 </script>
 
-<div class="max-w-5xl mx-auto py-8 space-y-8">
+<div class="space-y-6">
+  <h1 class="text-2xl font-bold">運営管理</h1>
+  <dl class="panel grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+    {#each Object.entries(data.metrics) as [key, count]}
+      <div>
+        <dt class="muted">{names[key as keyof typeof names]}</dt>
+        <dd class="text-2xl font-bold mt-1">{count.toLocaleString("ja-JP")}</dd>
+      </div>
+    {/each}
     <div>
-        <h1 class="text-3xl font-bold text-gray-900 flex items-center">
-            <Shield class="w-7 h-7 mr-2 text-indigo-600" />
-            管理画面（モック）
-        </h1>
-        <p class="text-gray-500 mt-1">
-            イベント状況の確認と告知配信のモックUIです。
-        </p>
+      <dt class="muted">相談解決率</dt>
+      <dd class="text-2xl font-bold mt-1">
+        {data.metrics.questions
+          ? Math.round((data.metrics.solved * 100) / data.metrics.questions) + "%"
+          : "—"}
+      </dd>
     </div>
-
-    <section class="bg-white rounded-xl border border-gray-200 p-6">
-        <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center">
-            <Calendar class="w-5 h-5 mr-2 text-indigo-600" />
-            イベント管理
-        </h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {#each MOCK_EVENTS as event}
-                <article class="rounded-lg border border-gray-200 p-4 bg-gray-50/60">
-                    <div class="flex items-center justify-between mb-2">
-                        <h3 class="font-bold text-gray-900">{event.title}</h3>
-                        <span
-                            class="px-2 py-0.5 text-xs font-semibold rounded-full bg-indigo-100 text-indigo-700"
-                        >
-                            {event.status === "published" ? "公開中" : event.status}
-                        </span>
-                    </div>
-                    <p class="text-sm text-gray-600 mb-3">{event.summary}</p>
-                    <a
-                        href="/events/{event.id}"
-                        class="text-sm text-indigo-600 hover:underline"
-                    >
-                        詳細を開く
-                    </a>
-                </article>
-            {/each}
-        </div>
+  </dl>
+  <div class="grid gap-6 lg:grid-cols-2 items-start">
+    <section class="panel space-y-4">
+      <h2 class="section-title">イベント管理</h2>
+      <details>
+        <summary class="link cursor-pointer mb-3">新規イベントを作成</summary><EventForm />
+      </details>
+      {#each data.events as item (item.id)}
+        <details class="border-t border-gray-100 pt-3">
+          <summary class="cursor-pointer mb-3"
+            ><span class="chip mr-2">{item.status === "published" ? "公開" : "下書き"}</span
+            >{item.title}<span class="block muted mt-2"
+              >{when(item.startAt)} 〜 {when(item.endAt)}</span
+            ></summary
+          >
+          <EventForm {item} />
+        </details>
+      {:else}<p class="muted">登録されたイベントはありません。</p>{/each}
     </section>
-
-    <section class="bg-white rounded-xl border border-gray-200 p-6">
-        <h2 class="text-xl font-bold text-gray-900 mb-4 flex items-center">
-            <Megaphone class="w-5 h-5 mr-2 text-indigo-600" />
-            告知配信
-        </h2>
-
-        <div class="space-y-3">
-            <input
-                type="text"
-                placeholder="告知タイトル"
-                bind:value={title}
-                class="w-full rounded-md border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500"
-            />
-            <textarea
-                rows="4"
-                placeholder="告知本文"
-                bind:value={body}
-                class="w-full rounded-md border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500"
-            ></textarea>
-            <div class="flex flex-wrap items-center gap-3 text-sm">
-                <label
-                    for="announcement-target-type"
-                    class="font-medium text-gray-700"
-                    >配信先:</label
-                >
-                <select
-                    id="announcement-target-type"
-                    bind:value={targetType}
-                    class="rounded-md border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500"
-                >
-                    <option value="all">全体</option>
-                    <option value="event">イベント</option>
-                </select>
-                {#if targetType === "event"}
-                    <select
-                        bind:value={targetEventId}
-                        class="rounded-md border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500"
-                    >
-                        {#each MOCK_EVENTS as event}
-                            <option value={event.id}>{event.title}</option>
-                        {/each}
-                    </select>
-                {/if}
-            </div>
-            {#if error}
-                <p class="text-sm text-red-600">{error}</p>
-            {/if}
-            <div class="flex justify-end">
-                <button
-                    class="inline-flex items-center px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700"
-                    onclick={publishAnnouncement}
-                >
-                    <Send class="w-4 h-4 mr-1.5" />
-                    告知を追加
-                </button>
-            </div>
-        </div>
+    <section class="panel">
+      <h2 class="section-title">告知を配信</h2>
+      <ApiForm
+        endpoint="/api/admin/announcements"
+        reset
+        label="告知を配信"
+        confirmText="選択した対象に告知を掲載し、通知を配信しますか？"
+        transform={(f) => ({
+          ...f,
+          targetType: f.eventId === "all" ? "all" : "event",
+          eventId: f.eventId === "all" ? undefined : f.eventId,
+        })}
+      >
+        <label
+          >配信先
+          <select class="field w-full" name="eventId" required>
+            <option value="" disabled selected>対象を選択してください</option>
+            <option value="all">全体</option>
+            {#each data.events.filter((e) => e.status === "published") as event}<option
+                value={event.id}>{event.title}</option
+              >{/each}
+          </select>
+        </label>
+        <p class="muted">イベント向けは対象ルームに掲載し、公開作品の参加メンバーに通知します。</p>
+        <label
+          >告知タイトル<input class="field w-full" name="title" required maxlength="120" /></label
+        >
+        <label
+          >告知本文<textarea class="field w-full" name="body" rows="4" required maxlength="5000"
+          ></textarea></label
+        >
+      </ApiForm>
+      <h3 class="font-bold mt-6">配信履歴</h3>
+      {#each data.notices as item}
+        <article class="mt-3 border-t border-gray-100 pt-3">
+          <p class="muted">
+            {when(item.publishedAt)} · {item.targetType === "all"
+              ? "全体"
+              : (data.events.find((e) => e.id === item.eventId)?.title ?? "終了したイベント")}
+          </p>
+          <h4 class="font-semibold">{item.title}</h4>
+          <p class="whitespace-pre-wrap">{item.body}</p>
+        </article>
+      {:else}<p class="muted">告知はまだありません。</p>{/each}
     </section>
-
-    <section class="bg-white rounded-xl border border-gray-200 p-6">
-        <h2 class="text-xl font-bold text-gray-900 mb-4">告知履歴</h2>
-        <div class="space-y-3">
-            {#each announcements as announcement}
-                <article class="rounded-lg border border-gray-100 p-4">
-                    <div class="flex items-center justify-between gap-3 mb-1">
-                        <h3 class="font-bold text-gray-900">{announcement.title}</h3>
-                        <span class="text-xs text-gray-400 whitespace-nowrap">
-                            {formatDate(announcement.publishedAt)}
-                        </span>
-                    </div>
-                    <div class="text-xs text-indigo-600 font-medium mb-2">
-                        配信先: {announcement.targetType === "all"
-                            ? "全体"
-                            : getEventTitle(announcement.eventId)}
-                    </div>
-                    <p class="text-sm text-gray-700">{announcement.body}</p>
-                </article>
-            {/each}
-        </div>
-    </section>
+  </div>
 </div>

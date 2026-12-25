@@ -343,15 +343,15 @@
 </script>
 
 <div class="flex flex-col gap-2">
-    <div class="flex flex-wrap gap-2">
+    <div class="grid grid-cols-5 gap-1 sm:flex sm:gap-2">
         {#each displayReactions as reaction (reaction.kind)}
             <button
                 class={clsx(
-                    "reaction-button group relative isolate flex items-center gap-1.5 overflow-visible rounded-full px-3 py-1.5 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5",
+                    "reaction-button group relative isolate flex min-h-10 justify-center items-center gap-1 overflow-visible rounded-full px-1 sm:px-3 py-1.5 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5",
                     reaction.reactedByMe && "is-reacted",
                 )}
                 style={getReactionButtonStyle(reaction)}
-                aria-pressed={reaction.reactedByMe}
+                aria-label={reaction.label+" "+reaction.count+"件"} aria-pressed={reaction.reactedByMe}
                 title={reaction.label}
                 onclick={(event) =>
                     handleToggle(

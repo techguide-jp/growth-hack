@@ -9,7 +9,12 @@ import {
   type TimelineQuestionMeta,
 } from "$lib/shared/domain";
 
-export const TIMELINE_SCOPE_VALUES = ["global", "following"] as const;
+export const TIMELINE_SCOPE_VALUES = [
+  "global",
+  "following",
+  "event",
+  "project",
+] as const;
 export const timelineScopeSchema = z.enum(TIMELINE_SCOPE_VALUES);
 export type TimelineScope = (typeof TIMELINE_SCOPE_VALUES)[number];
 
@@ -22,6 +27,14 @@ export type SolveTimelinePostInput = z.infer<
 
 export const TIMELINE_INVALIDATION_KEY = "app:timeline";
 export const TIMELINE_COMMENT_PREVIEW_LIMIT = 3;
+export const TIMELINE_POST_LABELS: Record<TimelinePostType, string> = {
+  progress: "進捗",
+  question: "相談",
+  showcase: "見せびらかし",
+  project_created: "新規プロジェクト",
+  project_update: "更新情報",
+  goal_completed: "ゴール達成",
+};
 
 export type TimelineAuthorView = {
   id: string;
@@ -62,6 +75,7 @@ export type TimelinePostView = {
   acceptedCommentId: string | null;
   author: TimelineAuthorView;
   project: TimelineProjectSummary | null;
+  event: TimelineProjectSummary | null;
   commentCount: number;
   commentsPreview: TimelineCommentView[];
   comments: TimelineCommentView[];

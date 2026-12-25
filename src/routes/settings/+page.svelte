@@ -1,9 +1,6 @@
 <script lang="ts">
-    import type {
-        NotificationRuleId,
-        NotificationSettingsPayload,
-        UserPreferencesState,
-    } from "$lib/shared/settings";
+    import ApiForm from "$lib/components/shared/ApiForm.svelte";
+    import type { NotificationRuleId, NotificationSettingsPayload } from "$lib/shared/settings";
     import { notificationSettingsInputSchema } from "$lib/shared/settings";
     import { Bell, Save, Rocket, Heart, Users, Calendar } from "lucide-svelte";
     import type { PageProps } from "./$types";
@@ -20,6 +17,7 @@
     };
 
     let { data, form }: PageProps = $props();
+    let saving = $state("");
 
     const MODES = [
         { id: "post", label: "作品を投稿したい", icon: Rocket },
@@ -29,8 +27,8 @@
     ] as const;
 
     const notificationLabels: Record<NotificationRuleId, string> = {
-        comment: "コメント",
-        reaction: "リアクション",
+        comment: "コメント・レビュー・参加申請",
+        reaction: "リアクション・応援したゴールの達成",
         message: "メッセージ",
         support: "支援記録",
         announcement: "運営告知",
@@ -49,22 +47,22 @@
 
     let serializedFocusModes = $derived(JSON.stringify(selectedModes));
     let serializedNotificationSettings = $derived(JSON.stringify(notificationSettings));
-    let notificationRules = $derived((
-        Object.entries(notificationSettings.rules) as Array<
-            [NotificationRuleId, NotificationSettingsPayload["rules"][NotificationRuleId]]
-        >
-    ).map(([id, rule]) => ({
-        id,
-        label: notificationLabels[id],
-        inApp: rule.inApp,
-        email: rule.email,
-    })));
+    let notificationRules = $derived(
+        (
+            Object.entries(notificationSettings.rules) as Array<
+                [NotificationRuleId, NotificationSettingsPayload["rules"][NotificationRuleId]]
+            >
+        ).map(([id, rule]) => ({
+            id,
+            label: notificationLabels[id],
+            inApp: rule.inApp,
+            email: rule.email,
+        })),
+    );
     let focusSaved = $derived(form?.intent === "focus" && form?.success === true);
-    let notificationSaved =
-        $derived(form?.intent === "notifications" && form?.success === true);
-    let focusError = $derived(form?.intent === "focus" ? form?.message ?? "" : "");
-    let notificationError =
-        $derived(form?.intent === "notifications" ? form?.message ?? "" : "");
+    let notificationSaved = $derived(form?.intent === "notifications" && form?.success === true);
+    let focusError = $derived(form?.intent === "focus" ? (form?.message ?? "") : "");
+    let notificationError = $derived(form?.intent === "notifications" ? (form?.message ?? "") : "");
 
     function toggleMode(modeId: string) {
         if (selectedModes.includes(modeId)) {
@@ -110,13 +108,68 @@
 <div class="max-w-5xl mx-auto py-8 space-y-8">
     <div>
         <h1 class="text-3xl font-bold text-gray-900">設定</h1>
-        <p class="text-gray-500 mt-1">
-            フォーカスと通知設定を更新できます。
-        </p>
+        <p class="text-gray-500 mt-1">公開プロフィール、作業状況、フォーカスと通知を設定できます。</p>
     </div>
 
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+        <section id="profile" class="panel scroll-mt-20">
+            <h2 class="section-title">公開プロフィール</h2>
+            <ApiForm endpoint="/api/me/profile" method="PUT" label="プロフィールを保存">
+                <label
+                    >表示名<input
+                        class="field w-full"
+                        name="name"
+                        value={data.me?.name}
+                        maxlength="100"
+                        required
+                    /></label
+                >
+                <label
+                    >自己紹介<textarea
+                        class="field w-full"
+                        name="bio"
+                        value={data.profile.bio}
+                        maxlength="1000"></textarea></label
+                >
+                <label
+                    >ウェブサイト<input
+                        name="website"
+                        type="url"
+                        class="field w-full"
+                        value={data.profile.website ?? ""}
+                        placeholder="https://"
+                    /></label
+                >
+            </ApiForm>
+            <a class="link block mt-3" href="/users/{data.me?.id}">プロフィールを確認</a>
+        </section>
+        <section class="panel">
+            <h2 class="section-title">作業状況</h2>
+            <ApiForm endpoint="/api/presence" method="PUT" label="作業状況を保存">
+                <label
+                    >現在の作業<input
+                        class="field w-full"
+                        name="statusText"
+                        maxlength="100"
+                        value={data.presence?.statusText ?? ""}
+                    /></label
+                >
+                <label
+                    >作業中の作品
+                    <select name="nowProjectId" class="field w-full">
+                        <option value="">なし</option>
+                        {#each data.projects as item}<option
+                                value={item.id}
+                                selected={item.id === data.presence?.projectId}>{item.title}</option
+                            >{/each}
+                    </select>
+                </label>
+                <p class="muted">作業状況と最終アクティブ時刻はプロフィールに表示されます。</p>
+            </ApiForm>
+        </section>
+    </div>
     <section class="bg-white rounded-xl border border-gray-200 p-6">
-        <form method="POST">
+        <form method="POST" onsubmit={() => (saving = "focus")} aria-busy={saving === "focus"}>
             <input type="hidden" name="intent" value="focus" />
             <input type="hidden" name="focusModes" value={serializedFocusModes} />
 
@@ -124,10 +177,11 @@
                 <h2 class="text-xl font-bold text-gray-900">フォーカス設定</h2>
                 <button
                     type="submit"
+                    disabled={saving !== ""}
                     class="inline-flex items-center px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700"
                 >
                     <Save class="w-4 h-4 mr-1.5" />
-                    保存
+                    {saving === "focus" ? "保存中…" : "保存"}
                 </button>
             </div>
 
@@ -135,6 +189,7 @@
                 {#each MODES as mode}
                     <button
                         type="button"
+                        aria-pressed={selectedModes.includes(mode.id)}
                         class="flex items-center gap-3 px-4 py-3 border rounded-lg text-left transition-colors {selectedModes.includes(
                             mode.id,
                         )
@@ -158,13 +213,13 @@
     </section>
 
     <section class="bg-white rounded-xl border border-gray-200 p-6">
-        <form method="POST">
+        <form
+            method="POST"
+            onsubmit={() => (saving = "notifications")}
+            aria-busy={saving === "notifications"}
+        >
             <input type="hidden" name="intent" value="notifications" />
-            <input
-                type="hidden"
-                name="notificationSettings"
-                value={serializedNotificationSettings}
-            />
+            <input type="hidden" name="notificationSettings" value={serializedNotificationSettings} />
 
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-xl font-bold text-gray-900 flex items-center">
@@ -173,10 +228,11 @@
                 </h2>
                 <button
                     type="submit"
+                    disabled={saving !== ""}
                     class="inline-flex items-center px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700"
                 >
                     <Save class="w-4 h-4 mr-1.5" />
-                    保存
+                    {saving === "notifications" ? "保存中…" : "保存"}
                 </button>
             </div>
 
@@ -198,26 +254,26 @@
                                 <td class="py-3 pr-4">
                                     <input
                                         type="checkbox"
+                                        aria-label={rule.label + "のアプリ内通知"}
                                         checked={rule.inApp}
                                         onchange={(event) =>
                                             updateRule(
                                                 index,
                                                 "inApp",
-                                                (event.currentTarget as HTMLInputElement)
-                                                    .checked,
+                                                (event.currentTarget as HTMLInputElement).checked,
                                             )}
                                     />
                                 </td>
                                 <td class="py-3">
                                     <input
                                         type="checkbox"
+                                        aria-label={rule.label + "のメール通知"}
                                         checked={rule.email}
                                         onchange={(event) =>
                                             updateRule(
                                                 index,
                                                 "email",
-                                                (event.currentTarget as HTMLInputElement)
-                                                    .checked,
+                                                (event.currentTarget as HTMLInputElement).checked,
                                             )}
                                     />
                                 </td>
@@ -228,12 +284,13 @@
             </div>
 
             <div class="mt-6 flex flex-wrap items-center gap-3 text-sm">
-                <span class="font-medium text-gray-700">将来のダイジェスト配信:</span>
+                <span class="font-medium text-gray-700">ダイジェスト配信の希望（現在は設定のみ）</span>
                 <select
+                    aria-label="ダイジェスト配信の希望頻度"
                     bind:value={notificationSettings.digestFrequency}
                     class="rounded-md border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500"
                 >
-                    <option value="none">受け取らない（MVP）</option>
+                    <option value="none">希望しない</option>
                     <option value="daily">日次（将来実装）</option>
                     <option value="weekly">週次（将来実装）</option>
                 </select>
@@ -243,9 +300,7 @@
                 <p class="text-sm text-red-600 mt-3">{notificationError}</p>
             {/if}
             {#if notificationSaved}
-                <p class="text-sm text-green-600 mt-3">
-                    通知設定を保存しました。
-                </p>
+                <p class="text-sm text-green-600 mt-3">通知設定を保存しました。</p>
             {/if}
         </form>
     </section>

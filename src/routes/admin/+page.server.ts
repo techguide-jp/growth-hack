@@ -1,8 +1,5 @@
 import type { PageServerLoad } from "./$types";
 import { requireAdmin } from "$lib/server/auth/guards";
-
-export const load: PageServerLoad = (event) => {
-  requireAdmin(event);
-
-  return {};
-};
+import { adminData } from "$lib/server/community/events";
+export const load: PageServerLoad = (event) =>
+  adminData(requireAdmin(event).id);

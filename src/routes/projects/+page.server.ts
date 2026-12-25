@@ -1,25 +1,15 @@
 import type { PageServerLoad } from "./$types";
-import { listProjects } from "$lib/server/repositories/projects";
+import { projectDirectory } from "$lib/server/repositories/projects";
+import {
+  listPublishedEvents,
+  listTags,
+} from "$lib/server/repositories/discovery";
 
-export const load: PageServerLoad = async ({ locals, url }) => {
-  const query = url.searchParams.get("q")?.trim() ?? "";
-  const search = query || undefined;
-  const [publishedProjects, ownDraftProjects] = await Promise.all([
-    listProjects({
-      statuses: ["published"],
-      search,
-    }),
-    locals.user
-      ? listProjects({
-          ownerUserId: locals.user.id,
-          statuses: ["draft"],
-          search,
-        })
-      : Promise.resolve([]),
+export const load: PageServerLoad = async ({ url, locals }) => {
+  const [directory, events, tags] = await Promise.all([
+    projectDirectory(url.searchParams, locals.user?.id),
+    listPublishedEvents(),
+    listTags(),
   ]);
-
-  return {
-    query,
-    projects: [...publishedProjects, ...ownDraftProjects],
-  };
+  return { ...directory, events, tags };
 };

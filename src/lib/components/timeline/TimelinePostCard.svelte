@@ -3,6 +3,7 @@
     import CommentSection from "./CommentSection.svelte";
     import {
         TIMELINE_INVALIDATION_KEY,
+        TIMELINE_POST_LABELS,
         type TimelinePostView,
     } from "$lib/shared/timeline";
     import { CheckCircle, Clock, MessageSquareText } from "lucide-svelte";
@@ -22,14 +23,8 @@
         compact = false,
         showDetailLink = true,
         showAllComments = false,
-        invalidateKey = TIMELINE_INVALIDATION_KEY
+        invalidateKey = TIMELINE_INVALIDATION_KEY,
     }: Props = $props();
-
-    const POST_TYPE_LABEL: Record<TimelinePostView["type"], string> = {
-        progress: "進捗",
-        question: "相談",
-        showcase: "見せびらかし",
-    };
 
     function timeAgo(dateStr: string) {
         try {
@@ -46,6 +41,10 @@
     let isSolved = $derived(isQuestion && post.status === "solved");
     let detailHref = $derived(`/timeline/${post.id}`);
     let commentViews = $derived(showAllComments ? post.comments : post.commentsPreview);
+    let showProjectBadge = $derived(
+        Boolean(post.project) && (compact || post.type !== "project_created"),
+    );
+    let projectHref = $derived(post.project ? `/projects/${post.project.id}` : null);
 </script>
 
 <div
@@ -53,15 +52,14 @@
         compact ? "p-4 mb-3" : "p-5 mb-4"
     }`}
 >
-    <div class="flex items-start justify-between mb-3">
-        <div class="flex items-center gap-3">
+    <div class="flex items-start justify-between gap-2 mb-3">
+        <div class="flex min-w-0 items-center gap-3">
             <img
-                src={post.author.avatarUrl ||
-                    `https://i.pravatar.cc/150?u=${encodeURIComponent(post.author.id)}`}
+                src={post.author.avatarUrl || "/avatar.svg"}
                 alt=""
-                class="w-10 h-10 rounded-full border border-gray-100"
+                class="w-10 h-10 shrink-0 rounded-full border border-gray-100"
             />
-            <div>
+            <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                     <a
                         href={`/users/${post.author.id}`}
@@ -69,7 +67,7 @@
                     >
                         {post.author.displayName}
                     </a>
-                    {#if post.project}
+                    {#if showProjectBadge && post.project}
                         <a
                             href={`/projects/${post.project.id}`}
                             class="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium truncate max-w-[180px]"
@@ -79,7 +77,9 @@
                     {/if}
                 </div>
                 <div class="flex items-center text-xs text-gray-500 gap-2 flex-wrap">
-                    <span>{timeAgo(post.createdAt)}</span>
+                    <a class="hover:underline" href={detailHref}>{timeAgo(post.createdAt)}</a>
+                    {#if post.event}<a class="link" href="/events/{post.event.id}">{post.event.title}</a
+                        >{/if}
                     {#if isQuestion}
                         {#if isSolved}
                             <span
@@ -100,15 +100,23 @@
         </div>
 
         <div
-            class="text-xs font-bold uppercase tracking-wider px-2 py-1 rounded text-gray-500 bg-gray-100"
+            class="shrink-0 text-xs font-bold uppercase tracking-wider px-2 py-1 rounded text-gray-500 bg-gray-100"
         >
-            {POST_TYPE_LABEL[post.type]}
+            {TIMELINE_POST_LABELS[post.type]}
         </div>
     </div>
 
     <div class="mb-4">
         {#if post.title}
-            <h3 class="text-lg font-bold text-gray-900 mb-2">{post.title}</h3>
+            <h3 class="mb-2 text-lg font-bold text-gray-900">
+                {#if post.type === "project_created" && projectHref}
+                    <a href={projectHref} class="hover:text-indigo-600">
+                        {post.title}
+                    </a>
+                {:else}
+                    {post.title}
+                {/if}
+            </h3>
         {/if}
 
         {#if isQuestion && post.questionMeta}
