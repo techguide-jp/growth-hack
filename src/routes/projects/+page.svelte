@@ -16,7 +16,7 @@
   }
 </script>
 
-<svelte:head><title>プロジェクトを探す | Growth Hach</title></svelte:head>
+<svelte:head><title>プロジェクトを探す | Growth Hack</title></svelte:head>
 <div class="row mb-5">
   <h1 class="grow text-2xl font-bold">プロジェクトを探す</h1>
   <a href="/projects/new" class="primary"><Plus size={16} />新規作成</a>

@@ -120,7 +120,7 @@ export const PROJECTS: Project[] = [
   {
     id: "p1",
     ownerId: "u1",
-    title: "Growth Hach Platform",
+    title: "Growth Hack Platform",
     summary: "ハッカソン作品の継続開発を支援するプラットフォーム",
     description: "詳細な説明...",
     tags: ["SvelteKit", "TypeScript"],

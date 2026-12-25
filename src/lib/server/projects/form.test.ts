@@ -13,7 +13,7 @@ function createValues(
   overrides: Partial<ProjectFormValues> = {},
 ): ProjectFormValues {
   return {
-    title: "Growth Hach",
+    title: "Growth Hack",
     oneLiner: "継続開発コミュニティ",
     problemStatement: "",
     projectStage: "",

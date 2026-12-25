@@ -611,6 +611,10 @@ describe("運営・配信と継続記録", () => {
     const keys: string[] = [];
     const send: typeof fetch = async (_, init) => {
       keys.push(new Headers(init?.headers).get("Idempotency-Key")!);
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        subject: "[Growth Hack] 新着メッセージ",
+        text: expect.stringContaining("https://example.test/settings"),
+      });
       expect(String(init?.body)).not.toContain("秘密の本文");
       return new Response("{}", { status: keys.length === 1 ? 503 : 200 });
     };

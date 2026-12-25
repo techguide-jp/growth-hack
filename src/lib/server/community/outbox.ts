@@ -117,7 +117,7 @@ export async function deliver(
         body: JSON.stringify({
           from: config.from,
           to: [recipient.email],
-          subject: "[Growth Hach] " + label[type],
+          subject: "[Growth Hack] " + label[type],
           text: [
             String(row.payload.text),
             href,

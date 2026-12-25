@@ -1,4 +1,4 @@
-const INTERNAL_REDIRECT_ORIGIN = "http://growth-hach.local";
+const INTERNAL_REDIRECT_ORIGIN = "http://growth-hack.local";
 
 export function sanitizeNextPath(
   value: string | null | undefined,

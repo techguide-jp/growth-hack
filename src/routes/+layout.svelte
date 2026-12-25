@@ -85,7 +85,7 @@
 </script>
 
 <svelte:head>
-  <title>Growth Hach</title>
+  <title>Growth Hack</title>
   <meta
     name="description"
     content="ハッカソンで生まれた作品の継続開発を後押しするコミュニティサービス。進捗の可視化、助け合い、応援でプロジェクトを育てます。"
@@ -102,9 +102,9 @@
           <div class="flex-shrink-0 flex items-center">
             <a
               href="/"
-              class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600"
+              class="whitespace-nowrap text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600"
             >
-              GrowthHach
+              Growth Hack
             </a>
           </div>
           <div class="hidden lg:ml-8 lg:flex lg:space-x-8">
@@ -287,7 +287,7 @@
   <footer class="bg-white border-t border-gray-200 mt-auto">
     <div class="max-w-7xl mx-auto py-6 px-4 lg:px-6 lg:px-8">
       <p class="text-center text-sm text-gray-500">
-        &copy; Growth Hach　<a class="link" href="/terms">利用規約</a>　<a
+        &copy; Growth Hack　<a class="link" href="/terms">利用規約</a>　<a
           class="link"
           href="/privacy">プライバシーポリシー</a
         >

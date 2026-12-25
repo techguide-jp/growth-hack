@@ -19,7 +19,7 @@
   <section class="panel space-y-4">
     <h2 class="section-title">外部サービスで支援する</h2>
     <p class="muted">
-      支払いはリンク先で行います。Growth Hachでは支援の記録と受領確認のみを扱います。
+      支払いはリンク先で行います。Growth Hackでは支援の記録と受領確認のみを扱います。
     </p>
     {#each panel.links as link}
       <div class="row">

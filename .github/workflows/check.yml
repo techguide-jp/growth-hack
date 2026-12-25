@@ -1,4 +1,4 @@
-name: Growth Hach CI
+name: Growth Hack CI
 on:
   pull_request:
   push:

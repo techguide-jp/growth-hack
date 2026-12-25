@@ -51,7 +51,7 @@
 <div class="min-h-[80vh] flex flex-col items-center justify-center p-4">
     <div class="max-w-2xl w-full text-center mb-10">
         <h1 class="text-3xl font-extrabold text-gray-900 mb-4">
-            Growth Hachへようこそ！
+            Growth Hackへようこそ！
         </h1>
         <p class="text-lg text-gray-600">
             あなたがこのコミュニティでやりたいことは何ですか？（複数選択可）
