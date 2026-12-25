@@ -685,3 +685,74 @@ test("スマホの下部ナビとタブレットのヘッダーから会話・�
   await expect(page.getByText(progress, { exact: true }).first()).toBeVisible();
   await page.screenshot({ path: info.outputPath("1440-public.png") });
 });
+
+test("作品の縦横の画像を切らずに表示し、切り替えボタンを画像に重ねない", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /継続開発を/ })).toBeVisible();
+  const images = [];
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    images.push({
+      name: `home-${width}.png`,
+      mimeType: "image/png",
+      buffer: await page.screenshot(),
+    });
+  }
+  await login(page, "u1");
+  const edit = "/projects/p1/edit";
+  const save = page.getByRole("button", { name: "公開状態のまま保存" });
+  await visit(page, edit);
+  await page.locator("#screenshots").setInputFiles(images);
+  await expect(page.getByAltText(/home-390/)).toHaveCSS(
+    "object-fit",
+    "contain",
+  );
+  await save.click();
+  await expect(page).toHaveURL(/\/projects\/p1(\?|$)/);
+  const hero = page.getByAltText(/のスクリーンショット$/);
+  const second = page.getByRole("button", { name: "画像2を表示" });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    await page.goto("/projects");
+    const card = page
+      .locator("article")
+      .filter({ has: page.locator('a[href="/projects/p1"]') });
+    const cover = card.locator("img").first();
+    await expect(cover).toHaveCSS("object-fit", "contain");
+    await cover.evaluate((img: HTMLImageElement) => img.decode());
+    await page.screenshot({ path: info.outputPath(width + "-projects.png") });
+    await visit(page, "/projects/p1");
+    await expect(hero).toHaveCSS("object-fit", "contain");
+    await hero.evaluate((img: HTMLImageElement) => img.decode());
+    const box = (await hero.boundingBox())!;
+    expect((await second.boundingBox())!.y).toBeGreaterThanOrEqual(
+      box.y + box.height,
+    );
+    await page.screenshot({ path: info.outputPath(width + "-detail.png") });
+    await second.click();
+    await expect(second).toHaveAttribute("aria-pressed", "true");
+    await expect
+      .poll(() =>
+        hero.evaluate(
+          (img: HTMLImageElement) => img.naturalHeight > img.naturalWidth,
+        ),
+      )
+      .toBe(true);
+  }
+  await visit(page, edit);
+  const kept = page
+    .locator("div")
+    .filter({ has: page.getByAltText(/登録済みスクリーンショット/) });
+  for (const index of [2, 1]) {
+    await kept
+      .filter({ has: page.getByAltText("登録済みスクリーンショット " + index) })
+      .last()
+      .getByRole("button", { name: "削除" })
+      .click();
+  }
+  await save.click();
+  await expect(page).toHaveURL(/\/projects\/p1(\?|$)/);
+  await expect(hero).toHaveCount(0);
+});

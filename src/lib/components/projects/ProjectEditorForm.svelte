@@ -1245,7 +1245,7 @@
                                     <img
                                         src={imageUrl}
                                         alt={`登録済みスクリーンショット ${index + 1}`}
-                                        class="aspect-video w-full object-cover"
+                                        class="aspect-video w-full bg-gray-50 object-contain"
                                     />
                                     <div class="flex items-center justify-between gap-3 px-4 py-3">
                                         <div class="text-xs text-gray-500">
@@ -1276,7 +1276,7 @@
                                     <img
                                         src={image.previewUrl}
                                         alt={image.name}
-                                        class="aspect-video w-full object-cover"
+                                        class="aspect-video w-full bg-gray-50 object-contain"
                                     />
                                     <div class="space-y-2 px-4 py-3">
                                         <div class="flex items-center justify-between gap-3">
@@ -1320,7 +1320,7 @@
                                     <img
                                         src={image.previewUrl}
                                         alt={image.file.name}
-                                        class="aspect-video w-full object-cover"
+                                        class="aspect-video w-full bg-gray-50 object-contain"
                                     />
                                     <div class="flex items-center justify-between gap-3 px-4 py-3">
                                         <div class="min-w-0 text-xs text-gray-600">

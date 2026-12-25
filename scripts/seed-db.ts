@@ -244,7 +244,7 @@ async function seedDb() {
           {
             id: "ps1",
             projectId: "p1",
-            imageUrl: "https://placehold.co/1200x630?text=Growth+Hach",
+            imageUrl: "https://placehold.co/1200x630?text=Growth+Hack",
             sortOrder: 0,
             createdAt: new Date(now - 1000 * 60 * 60 * 24 * 4),
           },
