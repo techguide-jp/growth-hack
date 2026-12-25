@@ -36,9 +36,9 @@
 既存のVercelプロジェクトとDBを維持し、画面名と通知メールの表記を Growth Hack に統一する。切り替え後は新しいドメインで再ログインが必要になる。
 
 1. Vercelに新しいドメインを追加し、DNSとTLS、公開ページを確認する。従来のドメインは切り戻せるよう残す。
-2. Googleの承認済みリダイレクトURIに新しいURLを追加する。GitHubのコールバック変更と本番の `BETTER_AUTH_URL` の更新を合わせて行う。
+2. GoogleとGitHubの本番クライアントに新しいリダイレクトURIを追加する。どちらも旧URLは切り戻しに備えて残す。新旧の登録を確認後、本番の `BETTER_AUTH_URL` を新しいURLに更新し、再配備する。
 3. 新しいURLでGoogleとGitHubのログイン、管理画面、通知メールのリンクを確認する。確認後、従来のURLから同じパス・クエリを引き継いで転送する。
-4. 認証に問題があれば、転送を解除してGitHubのコールバックと `BETTER_AUTH_URL` を従来のURLに戻し、再配備する。
+4. 認証に問題があれば、転送を解除して `BETTER_AUTH_URL` を従来のURLに戻し、再配備する。
 
 ## 3. 環境変数
 
@@ -124,7 +124,7 @@ openssl rand -base64 32
 
 本番:
 
-- `https://<本番ドメイン>/api/auth/callback/google`
+- `https://growth-hack.techguide.jp/api/auth/callback/google`
 
 6. 作成後、`Client ID` と `Client Secret` を控える
 
@@ -173,38 +173,31 @@ openssl rand -base64 32
 - `Application name`: 例 `Growth Hack Local`
 - `Homepage URL`: アプリの URL
 - `Application description`: 任意
-- `Authorization callback URL`: callback URL
+- `Redirect URI`: callback URL
 
 ローカル:
 
 - `Homepage URL`: `http://localhost:4180`
-- `Authorization callback URL`: `http://localhost:4180/api/auth/callback/github`
+- `Redirect URI`: `http://localhost:4180/api/auth/callback/github`
 
 本番:
 
-- `Homepage URL`: `https://<本番ドメイン>`
-- `Authorization callback URL`: `https://<本番ドメイン>/api/auth/callback/github`
+- `Homepage URL`: `https://growth-hack.techguide.jp`
+- `Redirect URI`: `https://growth-hack.techguide.jp/api/auth/callback/github`
 
 作成後:
 
 - `Client ID` を控える
 - `Generate a new client secret` で `Client Secret` を発行して控える
 
-### 5.2 GitHub 側の重要な制約
+### 5.2 本番URLの移行と環境の分離
 
-GitHub OAuth App は callback URL を複数持てません。
+本番の GitHub OAuth App では `Redirect URIs` の `Add redirect URI` から新しいコールバックを追加できます。移行中は旧URLを残し、新旧の完全なURLを個別に指定します。ワイルドカードは使いません。
 
-実務上の推奨:
+ローカルと本番で認証情報が混ざらないように、環境ごとにアプリを分けます。
 
-- ローカル用 OAuth App を 1 つ作る
-- 本番用 OAuth App を 1 つ作る
-
-例:
-
-- `Growth Hack Local`
-- `Growth Hack Production`
-
-これを分けないと、ローカル開発と本番運用を同じ App で両立しづらくなります。
+- ローカル用 `Growth Hack Local`
+- 本番用 `Growth Hack`
 
 ### 5.3 GitHub App を使う場合の注意
 
@@ -325,7 +318,7 @@ GitHub OAuth App は callback URL を複数持てません。
 
 ### 10.2 本番
 
-- [ ] `BETTER_AUTH_URL=https://<本番ドメイン>`
+- [ ] `BETTER_AUTH_URL=https://growth-hack.techguide.jp`
 - [ ] Google 本番 callback URL を登録済み
 - [ ] GitHub 本番 callback URL を登録済み
 - [ ] 本番用 credential を設定済み
