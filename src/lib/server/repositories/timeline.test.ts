@@ -9,6 +9,7 @@ import {
 } from "$lib/server/repositories/timeline";
 import {
   createCommentInputSchema,
+  createTimelinePostInputSchema,
   toggleReactionInputSchema,
 } from "$lib/shared/domain";
 
@@ -271,6 +272,23 @@ describe("timeline repository helpers", () => {
       createCommentInputSchema.safeParse({
         targetType: "comment",
         targetId: "c1",
+        body: "hello",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("タイムライン投稿 API では system 種別を受け付けない", () => {
+    expect(
+      createTimelinePostInputSchema.safeParse({
+        type: "progress",
+        body: "hello",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      createTimelinePostInputSchema.safeParse({
+        type: "project_created",
+        title: "New Project",
         body: "hello",
       }).success,
     ).toBe(false);

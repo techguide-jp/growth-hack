@@ -1,89 +1,99 @@
 <script lang="ts">
-    import ProjectCard from "$lib/components/projects/ProjectCard.svelte";
-    import type { PageProps } from "./$types";
-    import type {
-        ProjectHelpType,
-        ProjectStage,
-        ProjectStatus,
-    } from "$lib/shared/domain";
-    import { Search, Filter, Plus } from "lucide-svelte";
+  import ProjectCard from "$lib/components/projects/ProjectCard.svelte";
+  import type { PageProps } from "./$types";
+  import { Filter, Plus } from "lucide-svelte";
 
-    let { data }: PageProps = $props();
-
-    let sort = $state("updated_desc");
-    let sortedProjects = $derived([...data.projects].sort((a, b) => {
-        if (sort === "newest") {
-            return (
-                new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-            );
-        }
-
-        return (
-            new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-        );
-    }));
+  let { data }: PageProps = $props();
+  function link(changes: Record<string, string>) {
+    const params = new URLSearchParams({
+      q: data.query,
+      tag: data.tag,
+      eventId: data.eventId,
+      sort: data.sort,
+      ...changes,
+    });
+    return "/projects?" + params;
+  }
 </script>
 
-<div>
-    <!-- Header -->
-    <div class="mb-6">
-        <h1 class="text-3xl font-bold text-gray-900">プロジェクトを探す</h1>
-        <p class="text-sm text-gray-600 mt-2">
-            公開中の作品や開発中のプロジェクトを一覧で確認できます。気になる案件を開いて詳細を見たり、コラボ・応援・相談のきっかけをつくることができます。
-        </p>
-    </div>
-
-    <!-- Controls -->
-    <div class="flex flex-col sm:flex-row sm:items-center gap-3 mb-8">
-        <form method="GET" class="relative flex-1 sm:max-w-xs">
-            <Search
-                class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
-            />
-            <input
-                type="text"
-                name="q"
-                value={data.query}
-                placeholder="キーワードで検索..."
-                class="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-indigo-500 focus:border-indigo-500"
-            />
-        </form>
-        <div class="flex items-center gap-2">
-            <button
-                class="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
-            >
-                <Filter class="w-4 h-4" />
-                フィルタ
-            </button>
-            <select
-                bind:value={sort}
-                class="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 focus:ring-indigo-500 focus:border-indigo-500"
-            >
-                <option value="updated_desc">更新順</option>
-                <option value="newest">新規順</option>
-                <option value="support">支援が多い順</option>
-            </select>
-            <a
-                href="/projects/new"
-                class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-bold rounded-lg hover:bg-indigo-700 transition whitespace-nowrap"
-            >
-                <Plus class="w-4 h-4" />
-                新規作成
-            </a>
-        </div>
-    </div>
-
-    <!-- Grid -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {#each sortedProjects as project (project.id)}
-            <ProjectCard {project} />
-        {/each}
-    </div>
-
-    {#if sortedProjects.length === 0}
-        <div
-            class="text-center py-20 text-gray-500 bg-gray-50 rounded-xl border border-dashed border-gray-300"
-        >
-            プロジェクトが見つかりませんでした。
-        </div>
-    {/if}
+<svelte:head><title>プロジェクトを探す | Growth Hach</title></svelte:head>
+<div class="row mb-5">
+  <h1 class="grow text-2xl font-bold">プロジェクトを探す</h1>
+  <a href="/projects/new" class="primary"><Plus size={16} />新規作成</a>
 </div>
+{#key [data.query, data.tag, data.sort, data.eventId].join("|")}
+  <form class="panel mb-6 space-y-3" method="GET">
+    <div class="row max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto]">
+      <input
+        name="q"
+        type="search"
+        aria-label="キーワード"
+        class="field max-sm:col-span-2 min-w-0 flex-1"
+        value={data.query}
+        placeholder="作品名や説明を検索"
+      />
+      <select
+        class="field max-sm:flex-1"
+        name="sort"
+        aria-label="並び順"
+        onchange={(e) => e.currentTarget.form?.requestSubmit()}
+      >
+        {#each Object.entries( { updated_desc: "更新順", new_desc: "新着順", support_desc: "支援額順", cheer_desc: "応援順", review_desc: "レビュー数順" }, ) as [value, label]}
+          <option {value} selected={value === data.sort}>{label}</option>
+        {/each}
+      </select>
+      <button class="primary">検索</button>
+    </div>
+    <details open={Boolean(data.tag || data.eventId)}>
+      <summary class="cursor-pointer text-sm font-semibold text-indigo-700"
+        ><Filter class="inline" size={15} /> 絞り込み</summary
+      >
+      <div class="row my-3">
+        <label class="min-w-0 flex-1"
+          >タグ<input
+            class="field w-full"
+            name="tag"
+            maxlength="40"
+            value={data.tag}
+            placeholder="タグ名"
+          /></label
+        >
+        <label class="min-w-0 flex-1"
+          >イベント
+          <select name="eventId" class="field w-full">
+            <option value="">すべて</option>
+            {#each data.events as event}<option
+                value={event.id}
+                selected={event.id === data.eventId}>{event.title}</option
+              >{/each}
+          </select>
+        </label>
+      </div>
+      <div class="row mb-3">
+        {#each data.tags as tag}<a
+            class="chip"
+            aria-current={tag.name === data.tag ? "true" : undefined}
+            href={link({ tag: tag.name })}>#{tag.name} ({tag.count})</a
+          >{/each}
+      </div>
+      <div class="row">
+        <button class="secondary">条件を適用</button><a href="/projects" class="link"
+          >条件をクリア</a
+        >
+      </div>
+    </details>
+  </form>
+{/key}
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+  {#each data.projects as project (project.id)}
+    <ProjectCard {project} />
+  {:else}
+    <p class="panel col-span-full text-center">
+      条件に合う作品がありません。<a class="link" href="/projects">すべて表示</a>
+    </p>
+  {/each}
+</div>
+<nav aria-label="ページ" class="row mt-6 justify-center">
+  {#if data.page > 1}<a class="secondary" href={link({ page: String(data.page - 1) })}>前へ</a>{/if}
+  {#if data.hasNext}<a class="secondary" href={link({ page: String(data.page + 1) })}>次へ</a>{/if}
+</nav>

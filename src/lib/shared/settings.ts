@@ -86,6 +86,29 @@ export const DEFAULT_NOTIFICATION_RULES: NotificationRuleMap = {
   announcement: { inApp: true, email: true },
 };
 
+// 旧データで一部の種類やチャネルがなくても、利用者が停止した配信を再有効化しない。
+export function normalizeNotificationRules(
+  input: unknown,
+): NotificationRuleMap {
+  const rules =
+    input && typeof input === "object"
+      ? (input as Record<string, unknown>)
+      : {};
+  const result = { ...DEFAULT_NOTIFICATION_RULES };
+  for (const id of NOTIFICATION_RULE_ID_VALUES) {
+    const value = rules[id];
+    if (!value || typeof value !== "object") continue;
+    const channels = value as Record<string, unknown>;
+    result[id] = {
+      inApp:
+        typeof channels.inApp === "boolean" ? channels.inApp : result[id].inApp,
+      email:
+        typeof channels.email === "boolean" ? channels.email : result[id].email,
+    };
+  }
+  return result;
+}
+
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettingsPayload = {
   rules: DEFAULT_NOTIFICATION_RULES,
   digestFrequency: "none",

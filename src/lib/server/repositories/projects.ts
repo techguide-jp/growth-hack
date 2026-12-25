@@ -1,4 +1,6 @@
-import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
+import { replaceProjectEvents } from "./discovery";
+import { memberCondition, type Tx } from "$lib/server/community/access";
+import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "$lib/server/db";
 import { listReferencedProjectScreenshotUrls } from "$lib/server/media/reference-service";
 import {
@@ -6,12 +8,17 @@ import {
   saveProjectScreenshotFiles,
 } from "$lib/server/projects/screenshots";
 import {
+  events,
   projectEvents,
+  reviews,
+  reactions,
+  supportRecords,
   projectMembers,
   projectScreenshots,
   projectTags,
   projects,
   tags,
+  timelinePosts,
   users,
 } from "$lib/server/db/schema";
 import type {
@@ -27,6 +34,11 @@ type ListProjectsOptions = {
   statuses?: ProjectStatus[];
   search?: string;
   limit?: number;
+  offset?: number;
+  tag?: string;
+  eventId?: string;
+  sort?: string;
+  includeDraftsFor?: string;
 };
 
 type ProjectAssetOptions = {
@@ -37,8 +49,63 @@ type ProjectAssetOptions = {
   uploaderUserId: string;
 };
 
+type ProjectCreatedTimelinePostOptions = {
+  authorUserId: string;
+  now: Date;
+  projectId: string;
+  title: string;
+  oneLiner: string;
+};
+
 function mergeProjectScreenshotUrls(...groups: string[][]) {
   return [...new Set(groups.flatMap((group) => group))];
+}
+
+export function getProjectCreatedTimelinePostId(projectId: string) {
+  return `project-created-${projectId}`;
+}
+
+export function shouldCreateProjectCreatedTimelinePost(
+  currentStatus: ProjectStatus | null | undefined,
+  nextStatus: ProjectStatus,
+  firstPublishedAt?: Date | null,
+) {
+  return (
+    !firstPublishedAt &&
+    currentStatus !== "published" &&
+    nextStatus === "published"
+  );
+}
+
+export function buildProjectCreatedTimelinePostValues(
+  options: ProjectCreatedTimelinePostOptions,
+): typeof timelinePosts.$inferInsert {
+  return {
+    id: getProjectCreatedTimelinePostId(options.projectId),
+    authorUserId: options.authorUserId,
+    type: "project_created",
+    title: options.title,
+    body: options.oneLiner,
+    projectId: options.projectId,
+    eventId: null,
+    questionMeta: null,
+    visibility: "public",
+    status: "open",
+    acceptedCommentId: null,
+    isHidden: false,
+    createdAt: options.now,
+    updatedAt: options.now,
+  };
+}
+
+async function insertProjectCreatedTimelinePost(
+  tx: Tx,
+  options: ProjectCreatedTimelinePostOptions,
+) {
+  await tx
+    .insert(timelinePosts)
+    .values(buildProjectCreatedTimelinePostValues(options))
+    .onConflictDoNothing();
 }
 
 export function excludeReferencedProjectScreenshotUrls(
@@ -239,10 +306,46 @@ export async function listProjects(options: ListProjectsOptions = {}) {
     conditions.push(eq(projects.ownerUserId, options.ownerUserId));
   }
 
-  if (options.statuses && options.statuses.length > 0) {
-    conditions.push(inArray(projects.status, options.statuses));
+  if (options.statuses?.length) {
+    const status = inArray(projects.status, options.statuses);
+    conditions.push(
+      options.includeDraftsFor
+        ? or(
+            status,
+            and(
+              eq(projects.status, "draft"),
+              eq(projects.ownerUserId, options.includeDraftsFor),
+            ),
+          )
+        : status,
+    );
   }
-
+  if (options.tag) {
+    conditions.push(
+      inArray(
+        projects.id,
+        db
+          .select({ id: projectTags.projectId })
+          .from(projectTags)
+          .innerJoin(tags, eq(tags.id, projectTags.tagId))
+          .where(sql`lower(${tags.name})=lower(${options.tag})`),
+      ),
+    );
+  }
+  if (options.eventId) {
+    conditions.push(
+      inArray(
+        projects.id,
+        db
+          .select({ id: projectEvents.projectId })
+          .from(projectEvents)
+          .innerJoin(events, eq(events.id, projectEvents.eventId))
+          .where(
+            and(eq(events.status, "published"), eq(events.id, options.eventId)),
+          ),
+      ),
+    );
+  }
   if (options.search) {
     const query = `%${options.search.trim()}%`;
     conditions.push(
@@ -255,26 +358,65 @@ export async function listProjects(options: ListProjectsOptions = {}) {
     );
   }
 
-  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
-
-  if (whereClause) {
-    const rows = await db
-      .select()
-      .from(projects)
-      .where(whereClause)
-      .orderBy(desc(projects.updatedAt))
-      .limit(options.limit ?? Number.MAX_SAFE_INTEGER);
-
-    return enrichProjects(rows);
-  }
-
+  const sort =
+    options.sort === "new_desc"
+      ? projects.createdAt
+      : options.sort === "support_desc"
+        ? sql`(select coalesce(sum(amount_jpy),0) from ${supportRecords} where project_id=${projects.id} and status='confirmed')`
+        : options.sort === "cheer_desc"
+          ? sql`(select count(*) from ${reactions} where target_type='project' and target_id=${projects.id})`
+          : options.sort === "review_desc"
+            ? sql`(select count(*) from ${reviews} where project_id=${projects.id})`
+            : projects.updatedAt;
   const rows = await db
     .select()
     .from(projects)
-    .orderBy(desc(projects.updatedAt))
-    .limit(options.limit ?? Number.MAX_SAFE_INTEGER);
-
+    .where(and(...conditions))
+    .orderBy(desc(sort), desc(projects.updatedAt), projects.id)
+    .limit(options.limit ?? Number.MAX_SAFE_INTEGER)
+    .offset(options.offset ?? 0);
   return enrichProjects(rows);
+}
+
+export async function projectDirectory(
+  params: URLSearchParams,
+  userId?: string,
+) {
+  const query = params.get("q")?.trim() ?? "";
+  const tag = params.get("tag")?.trim() ?? "";
+  const eventId = params.get("eventId") ?? "";
+  const requested = params.get("sort") ?? "";
+  const sort = [
+    "new_desc",
+    "support_desc",
+    "cheer_desc",
+    "review_desc",
+  ].includes(requested)
+    ? requested
+    : "updated_desc";
+  const page = Math.min(
+    100000,
+    Math.max(1, Math.floor(Number(params.get("page")) || 1)),
+  );
+  const rows = await listProjects({
+    statuses: ["published"],
+    includeDraftsFor: userId,
+    search: query,
+    tag,
+    eventId,
+    sort,
+    offset: (page - 1) * 20,
+    limit: 21,
+  });
+  return {
+    query,
+    tag,
+    eventId,
+    sort,
+    page,
+    hasNext: rows.length > 20,
+    projects: rows.slice(0, 20),
+  };
 }
 
 export async function createProject(
@@ -315,6 +457,7 @@ export async function createProject(
         repoUrl: input.repoUrl ?? null,
         demoUrl: input.demoUrl ?? null,
         status: input.status,
+        firstPublishedAt: input.status === "published" ? now : null,
         createdAt: now,
         updatedAt: now,
       });
@@ -326,20 +469,19 @@ export async function createProject(
         joinedAt: now,
       });
 
-      if (input.eventIds.length > 0) {
-        await tx
-          .insert(projectEvents)
-          .values(
-            input.eventIds.map((eventId) => ({
-              projectId,
-              eventId,
-            })),
-          )
-          .onConflictDoNothing();
-      }
-
+      await replaceProjectEvents(tx, projectId, input.eventIds);
       await syncProjectTags(tx, projectId, input.tags, now);
       await syncProjectScreenshots(tx, projectId, nextImageUrls, now);
+
+      if (shouldCreateProjectCreatedTimelinePost(null, input.status)) {
+        await insertProjectCreatedTimelinePost(tx, {
+          authorUserId: ownerUserId,
+          now,
+          projectId,
+          title: input.title,
+          oneLiner: input.oneLiner,
+        });
+      }
     });
   } catch (error) {
     await cleanupUnreferencedProjectScreenshotFiles([
@@ -382,7 +524,6 @@ export async function updateProject(
       stagedImageUrls,
       uploadedImageUrls,
     });
-
   if (input.title !== undefined) {
     updateValues.title = input.title;
   }
@@ -441,28 +582,30 @@ export async function updateProject(
 
   try {
     await db.transaction(async (tx) => {
+      const [locked] = await tx
+        .select({
+          status: projects.status,
+          firstPublishedAt: projects.firstPublishedAt,
+        })
+        .from(projects)
+        .where(eq(projects.id, projectId))
+        .for("update");
+      if (!locked) throw new Error("作品が見つかりません。");
+      const firstPublication = shouldCreateProjectCreatedTimelinePost(
+        locked.status,
+        input.status,
+        locked.firstPublishedAt,
+      );
+      if (
+        firstPublication ||
+        (locked.status === "published" && !locked.firstPublishedAt)
+      )
+        updateValues.firstPublishedAt = now;
       await tx
         .update(projects)
         .set(updateValues)
         .where(eq(projects.id, projectId));
-
-      if (input.eventIds !== undefined) {
-        await tx
-          .delete(projectEvents)
-          .where(eq(projectEvents.projectId, projectId));
-
-        if (input.eventIds.length > 0) {
-          await tx
-            .insert(projectEvents)
-            .values(
-              input.eventIds.map((eventId) => ({
-                projectId,
-                eventId,
-              })),
-            )
-            .onConflictDoNothing();
-        }
-      }
+      await replaceProjectEvents(tx, projectId, input.eventIds);
 
       if (input.tags !== undefined) {
         await tx
@@ -472,6 +615,28 @@ export async function updateProject(
       }
 
       await syncProjectScreenshots(tx, projectId, nextImageUrls, now);
+
+      if (firstPublication) {
+        await insertProjectCreatedTimelinePost(tx, {
+          authorUserId: currentProject.ownerId,
+          now,
+          projectId,
+          title: input.title,
+          oneLiner: input.oneLiner,
+        });
+      }
+      if (input.status === "published") {
+        // 下書きの内容を公開コピーに書き込まない。再公開では過去の反応と作成時刻を維持する。
+        await tx
+          .update(timelinePosts)
+          .set({ title: input.title, body: input.oneLiner, updatedAt: now })
+          .where(
+            and(
+              eq(timelinePosts.type, "project_created"),
+              eq(timelinePosts.projectId, projectId),
+            ),
+          );
+      }
     });
   } catch (error) {
     await cleanupUnreferencedProjectScreenshotFiles([
@@ -487,7 +652,7 @@ export async function updateProject(
 }
 
 async function syncProjectTags(
-  tx: any,
+  tx: Tx,
   projectId: string,
   names: string[],
   now: Date,
@@ -528,7 +693,7 @@ async function syncProjectTags(
 }
 
 async function syncProjectScreenshots(
-  tx: any,
+  tx: Tx,
   projectId: string,
   imageUrls: string[],
   now: Date,
@@ -567,21 +732,9 @@ export async function isProjectOwner(projectId: string, userId: string) {
 }
 
 export async function isProjectMember(projectId: string, userId: string) {
-  if (await isProjectOwner(projectId, userId)) {
-    return true;
-  }
-
-  const db = getDb();
-  const [member] = await db
-    .select({ userId: projectMembers.userId })
-    .from(projectMembers)
-    .where(
-      and(
-        eq(projectMembers.projectId, projectId),
-        eq(projectMembers.userId, userId),
-      ),
-    )
-    .limit(1);
-
+  const [member] = await getDb()
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(eq(projects.id, projectId), memberCondition(userId)));
   return Boolean(member);
 }

@@ -7,6 +7,7 @@
 - id (PK)
 - email (unique)
 - display_name
+- bio、website（任意）
 - avatar_url
 - role (user/admin)
 - created_at
@@ -75,6 +76,7 @@
 - repo_url
 - demo_url
 - status (draft/published/archived)
+- first_published_at（未公開のときは NULL。既存の公開・アーカイブ済み作品は作成日時を使用）
 - created_at
 - updated_at
 
@@ -215,6 +217,7 @@
 
 - id (PK)
 - type (direct/project)
+- thread_key（ユニーク。DMはソートした2ユーザーの配列、作品は作品ID）
 - project_id (nullable)
 - created_at
 
@@ -249,7 +252,7 @@
 
 - id (PK)
 - author_user_id
-- type (progress/question/showcase)
+- type (progress/question/showcase/project_created/project_update/goal_completed)
 - title (nullable)
 - body (nullable)
 - project_id (nullable)
@@ -291,6 +294,8 @@
 ### email_outbox
 
 - id (PK)
+- recipient_user_id（FK users.id。既存の NULL 行は配信対象外）
+- attempts、next_attempt_at、last_error（再試行回数、次回試行可能日時、直近の失敗理由）
 - to_email
 - template_id
 - payload (jsonb)
@@ -300,7 +305,24 @@
 
 ---
 
-## 10. 監査ログ
+## 10. ゴールと投稿制限
+
+### project_goals
+
+- id (PK)、project_id (FK projects.id)、title、description、due_date
+- created_at、completed_at（NULL のときは open、達成後は completed）
+
+### goal_cheers
+
+- goal_id (FK project_goals.id)、user_id (FK users.id)、created_at
+- PK (goal_id, user_id) で1人につき各ゴールに1回まで応援可能。
+
+### posting_limits
+
+- PK (user_id, category)、window_start、hits
+- 同じユーザーとカテゴリの行を1分単位で更新する。
+
+## 11. 監査ログ
 
 ### audit_logs
 

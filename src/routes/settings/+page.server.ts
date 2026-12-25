@@ -1,3 +1,8 @@
+import { getDb } from "$lib/server/db";
+import { users } from "$lib/server/db/schema";
+import { eq } from "drizzle-orm";
+import { currentPresence } from "$lib/server/community/activity";
+import { listProjectChoices } from "$lib/server/repositories/discovery";
 import { fail } from "@sveltejs/kit";
 import type { Actions, PageServerLoad } from "./$types";
 import {
@@ -20,7 +25,14 @@ export const load: PageServerLoad = async (event) => {
     getNotificationSettingsState(user.id),
   ]);
 
+  const [profile] = await getDb()
+    .select({ bio: users.bio, website: users.website })
+    .from(users)
+    .where(eq(users.id, user.id));
   return {
+    profile,
+    presence: await currentPresence(user.id),
+    projects: await listProjectChoices(user.id),
     preferences,
     notificationSettings,
   };

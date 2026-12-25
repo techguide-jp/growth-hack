@@ -15,6 +15,7 @@ export type ProjectFormValues = {
   repoUrl: string;
   demoUrl: string;
   tags: string;
+  eventIds?: string[];
   uploadedImagesJson: string;
   draftProjectId: string;
   keptImagesJson: string;
@@ -32,6 +33,7 @@ export const PROJECT_FORM_ERROR_FIELD_ORDER = [
   "nextMilestone",
   "feedbackRequest",
   "tags",
+  "eventIds",
   "publicUrl",
   "repoUrl",
   "demoUrl",

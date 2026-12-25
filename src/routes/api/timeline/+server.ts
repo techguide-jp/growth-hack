@@ -32,6 +32,8 @@ function parseLimit(value: string | null) {
 
 export const GET: RequestHandler = async ({ locals, url }) => {
   const scope = parseTimelineScope(url.searchParams.get("scope"));
+  if (url.searchParams.has("scope") && scope !== url.searchParams.get("scope"))
+    return json({ message: "範囲を確認してください。" }, { status: 400 });
   const limit = parseLimit(url.searchParams.get("limit"));
 
   if (limit === null) {
@@ -49,14 +51,17 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   }
 
   try {
-    const posts = await listTimelinePosts({
+    const rows = await listTimelinePosts({
+      scopeId: url.searchParams.get("id"),
+      cursor: url.searchParams.get("cursor"),
       scope,
       viewerUserId: locals.user?.id,
-      limit,
+      limit: limit + 1,
     });
 
     return json({
-      posts,
+      posts: rows.slice(0, limit),
+      nextCursor: rows.length > limit ? rows[limit - 1].id : null,
       scope,
     });
   } catch (error) {

@@ -3,6 +3,7 @@ import { getDb } from "$lib/server/db";
 import { notificationSettings, userPreferences } from "$lib/server/db/schema";
 import {
   DEFAULT_NOTIFICATION_SETTINGS,
+  normalizeNotificationRules,
   type NotificationSettingsPayload,
   type UserPreferencesState,
   type FocusMode,
@@ -26,7 +27,7 @@ function toNotificationSettingsPayload(
   record: typeof notificationSettings.$inferSelect | null,
 ): NotificationSettingsPayload {
   return {
-    rules: record?.rules ?? DEFAULT_NOTIFICATION_SETTINGS.rules,
+    rules: normalizeNotificationRules(record?.rules),
     digestFrequency:
       (record?.digestFrequency as NotificationSettingsPayload["digestFrequency"]) ??
       DEFAULT_NOTIFICATION_SETTINGS.digestFrequency,

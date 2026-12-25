@@ -10,20 +10,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **フレームワーク**: SvelteKit
 - **データベース**: PostgreSQL
-- **画像ストレージ**: オブジェクトストレージ（署名URL方式）
-- **認証**: OAuth/メール（SSO）
+- **画像ストレージ**: Vercel Blob / 開発時は local
+- **認証**: Better Auth（Google / GitHub）
 
 ## 主要ライブラリ
 
-| カテゴリ       | ライブラリ                 | 用途                             |
-| -------------- | -------------------------- | -------------------------------- |
-| ORM            | drizzle-orm, drizzle-kit   | DB操作、マイグレーション         |
-| 認証           | lucia                      | セッション管理、OAuth/メール認証 |
-| フォーム       | sveltekit-superforms       | サーバーバリデーション統合       |
-| バリデーション | zod                        | スキーマ定義、API入力検証        |
-| UI             | shadcn-svelte, tailwindcss | コンポーネント、スタイリング     |
-| メール         | resend                     | 通知メール送信                   |
-| ストレージ     | @aws-sdk/client-s3         | 署名URL生成、画像アップロード    |
+| カテゴリ       | ライブラリ               | 用途                         |
+| -------------- | ------------------------ | ---------------------------- |
+| ORM            | drizzle-orm, drizzle-kit | DB操作、マイグレーション     |
+| 認証           | better-auth              | セッション管理、OAuth認証    |
+| フォーム       | SvelteKit actions        | サーバーバリデーション統合   |
+| バリデーション | zod                      | スキーマ定義、API入力検証    |
+| UI             | Svelte 5, tailwindcss    | コンポーネント、スタイリング |
+| メール         | Resend REST API          | 通知メール送信               |
+| ストレージ     | @vercel/blob             | 画像アップロード             |
 
 ## ユーザロール
 
@@ -37,6 +37,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `progress`: 進捗報告
 - `question`: 相談（固定テンプレ：状況/困りごと/試したこと/環境）
 - `showcase`: 見せびらかし
+- 自動投稿には `project_created`、`project_update`、`goal_completed` を使用。作品が公開中のときのみ表示。
 
 ### 支援記録ステータス
 

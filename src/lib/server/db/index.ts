@@ -67,7 +67,17 @@ export function getDb() {
   const databaseUrl = getDatabaseUrl();
 
   if (!queryClient || activeDatabaseUrl !== databaseUrl) {
-    queryClient = postgres(databaseUrl, { max: 1 });
+    queryClient = postgres(databaseUrl, {
+      max: 1,
+      ...(env.APP_ENV === "e2e"
+        ? {
+            onnotice: () => undefined,
+            idle_timeout: 1,
+            connect_timeout: 5,
+            prepare: false,
+          }
+        : {}),
+    });
     dbInstance = drizzle(queryClient, { schema });
     activeDatabaseUrl = databaseUrl;
   }

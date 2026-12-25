@@ -1,8 +1,12 @@
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { notifyInteraction, notify } from "$lib/server/community/notifications";
+import { visiblePosts, CommunityError } from "$lib/server/community/access";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "$lib/server/db";
 import {
   comments,
   follows,
+  events,
+  projectEvents,
   projects,
   reactions,
   timelinePosts,
@@ -37,6 +41,8 @@ type CommentRecord = typeof comments.$inferSelect;
 
 type TimelineListOptions = {
   scope?: TimelineScope;
+  scopeId?: string | null;
+  cursor?: string | null;
   viewerUserId?: string | null;
   limit?: number;
   authorUserId?: string;
@@ -68,30 +74,12 @@ type TimelineProjectRecord = Pick<
   "id" | "ownerUserId" | "status" | "title"
 >;
 
-export class TimelineRepositoryError extends Error {
-  status: number;
-
+export class TimelineRepositoryError extends CommunityError {
   constructor(status: number, message: string) {
-    super(message);
+    super(status, message);
     this.name = "TimelineRepositoryError";
     this.status = status;
   }
-}
-
-function getWhereClause(
-  conditions: Array<
-    ReturnType<typeof eq> | ReturnType<typeof inArray> | ReturnType<typeof or>
-  >,
-) {
-  if (conditions.length === 0) {
-    return undefined;
-  }
-
-  if (conditions.length === 1) {
-    return conditions[0];
-  }
-
-  return and(...conditions);
 }
 
 function createTimelineAuthorFallback(userId: string) {
@@ -326,6 +314,17 @@ async function buildTimelinePostViews(
     ),
   ];
 
+  const eventIds = [
+    ...new Set(postRows.flatMap((p) => (p.eventId ? [p.eventId] : []))),
+  ];
+  const eventRows = eventIds.length
+    ? await db
+        .select({ id: events.id, title: events.title })
+        .from(events)
+        .where(
+          and(inArray(events.id, eventIds), eq(events.status, "published")),
+        )
+    : [];
   const [authorRows, projectRows, commentRows, reactionRows] =
     await Promise.all([
       db
@@ -437,6 +436,7 @@ async function buildTimelinePostViews(
         displayName: author.displayName,
         avatarUrl: author.avatarUrl,
       },
+      event: eventRows.find((e) => e.id === post.eventId) ?? null,
       project: toTimelineProjectSummary(project, options.viewerUserId),
       commentCount: commentViews.length,
       commentsPreview: selectTimelineCommentPreview(commentViews),
@@ -483,7 +483,7 @@ export async function getTimelinePostById(postId: string) {
   const [post] = await db
     .select()
     .from(timelinePosts)
-    .where(eq(timelinePosts.id, postId))
+    .where(and(eq(timelinePosts.id, postId), visiblePosts()))
     .limit(1);
 
   return post ?? null;
@@ -581,7 +581,47 @@ async function assertReactionTargetExists(
 export async function listTimelinePosts(options: TimelineListOptions = {}) {
   const db = getDb();
   const scope = options.scope ?? "global";
-  const conditions = [eq(timelinePosts.isHidden, false)];
+  const conditions = [visiblePosts()];
+  if (scope === "event" || scope === "project") {
+    if (!options.scopeId)
+      throw new TimelineRepositoryError(400, "対象を選択してください。");
+    if (scope === "project") {
+      conditions.push(eq(timelinePosts.projectId, options.scopeId));
+      conditions.push(
+        inArray(
+          timelinePosts.projectId,
+          db
+            .select({ id: projects.id })
+            .from(projects)
+            .where(eq(projects.status, "published")),
+        ),
+      );
+    } else {
+      const linked = db
+        .select({ id: projectEvents.projectId })
+        .from(projectEvents)
+        .innerJoin(events, eq(events.id, projectEvents.eventId))
+        .innerJoin(projects, eq(projects.id, projectEvents.projectId))
+        .where(
+          and(
+            eq(events.status, "published"),
+            eq(events.id, options.scopeId),
+            eq(projects.status, "published"),
+          ),
+        );
+      conditions.push(
+        or(
+          eq(timelinePosts.eventId, options.scopeId),
+          inArray(timelinePosts.projectId, linked),
+        )!,
+      );
+    }
+  }
+  if (options.cursor) {
+    conditions.push(
+      sql`(${timelinePosts.createdAt}, ${timelinePosts.id}) < (select created_at,id from timeline_posts where id=${options.cursor})`,
+    );
+  }
   let followingTargets: FollowingTargets | null = null;
 
   if (options.authorUserId) {
@@ -611,32 +651,13 @@ export async function listTimelinePosts(options: TimelineListOptions = {}) {
     conditions.push(followingCondition);
   }
 
-  const whereClause = getWhereClause(conditions);
-  const postRows = whereClause
-    ? await db
-        .select()
-        .from(timelinePosts)
-        .where(whereClause)
-        .orderBy(desc(timelinePosts.createdAt))
-        .limit(options.limit ?? 20)
-    : await db
-        .select()
-        .from(timelinePosts)
-        .orderBy(desc(timelinePosts.createdAt))
-        .limit(options.limit ?? 20);
-
-  const filteredRows =
-    scope === "following" && followingTargets
-      ? postRows.filter((post) =>
-          isTimelinePostIncludedInFollowingFeed(
-            post,
-            followingTargets.userIds,
-            followingTargets.projectIds,
-          ),
-        )
-      : postRows;
-
-  return buildTimelinePostViews(filteredRows, {
+  const postRows = await db
+    .select()
+    .from(timelinePosts)
+    .where(and(...conditions))
+    .orderBy(desc(timelinePosts.createdAt), desc(timelinePosts.id))
+    .limit(options.limit ?? 20);
+  return buildTimelinePostViews(postRows, {
     includeFullComments: options.includeFullComments ?? false,
     viewerUserId: options.viewerUserId,
   });
@@ -760,6 +781,17 @@ export async function createTimelinePost(
     }
   }
 
+  if (input.eventId) {
+    const [event] = await db
+      .select({ id: events.id })
+      .from(events)
+      .where(and(eq(events.id, input.eventId), eq(events.status, "published")));
+    if (!event)
+      throw new TimelineRepositoryError(
+        400,
+        "公開中のイベントを選択してください。",
+      );
+  }
   await db.insert(timelinePosts).values({
     id: postId,
     authorUserId,
@@ -769,7 +801,7 @@ export async function createTimelinePost(
     projectId: input.projectId ?? null,
     eventId: input.eventId ?? null,
     questionMeta: input.questionMeta ?? null,
-    status: input.type === "question" ? "open" : "open",
+    status: "open",
     createdAt: now,
     updatedAt: now,
   });
@@ -800,14 +832,24 @@ export async function createComment(
     authorUserId,
   );
 
-  await db.insert(comments).values({
-    id: commentId,
-    targetType: input.targetType,
-    targetId: input.targetId,
-    authorUserId,
-    body: input.body,
-    createdAt: now,
-    updatedAt: now,
+  await db.transaction(async (tx) => {
+    await tx.insert(comments).values({
+      id: commentId,
+      targetType: input.targetType,
+      targetId: input.targetId,
+      authorUserId,
+      body: input.body,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await notifyInteraction(
+      tx,
+      authorUserId,
+      "comment",
+      input.targetType,
+      input.targetId,
+    );
   });
 
   const [comment] = await listCommentsForTarget(
@@ -836,16 +878,21 @@ export async function addReaction(
 
   await assertReactionTargetExists(targetType, targetId, userId);
 
-  await db
-    .insert(reactions)
-    .values({
-      id: crypto.randomUUID(),
-      targetType,
-      targetId,
-      userId,
-      kind,
-    })
-    .onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    const [inserted] = await tx
+      .insert(reactions)
+      .values({
+        id: crypto.randomUUID(),
+        targetType,
+        targetId,
+        userId,
+        kind,
+      })
+      .onConflictDoNothing()
+      .returning({ id: reactions.id });
+    if (inserted)
+      await notifyInteraction(tx, userId, "reaction", targetType, targetId);
+  });
 
   return listReactionSummaryForTarget(targetType, targetId, userId);
 }
@@ -900,14 +947,33 @@ export async function solveTimelinePost(
     }),
   );
 
-  await db
-    .update(timelinePosts)
-    .set({
-      acceptedCommentId,
-      status: "solved",
-      updatedAt: new Date(),
-    })
-    .where(eq(timelinePosts.id, postId));
+  await db.transaction(async (tx) => {
+    const [solved] = await tx
+      .update(timelinePosts)
+      .set({
+        acceptedCommentId,
+        status: "solved",
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(timelinePosts.id, postId),
+          eq(timelinePosts.status, "open"),
+          visiblePosts(),
+        ),
+      )
+      .returning({ id: timelinePosts.id });
+    if (!solved) throw new TimelineRepositoryError(409, "解決済みの相談です。");
+    if (acceptedComment)
+      await notify(
+        tx,
+        [acceptedComment.authorUserId],
+        viewerUserId,
+        "comment",
+        "回答がベスト回答に選ばれました。",
+        "/timeline/" + postId,
+      );
+  });
 
   const nextPost = await getTimelinePostViewById(postId, viewerUserId);
 

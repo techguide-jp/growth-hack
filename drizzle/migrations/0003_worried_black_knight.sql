@@ -1,0 +1,1 @@
+ALTER TYPE "public"."timeline_post_type" ADD VALUE 'project_created';

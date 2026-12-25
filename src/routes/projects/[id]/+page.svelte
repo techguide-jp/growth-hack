@@ -1,7 +1,11 @@
 <script lang="ts">
     import { browser } from "$app/env";
+    import { goto } from "$app/navigation";
+    import { page } from "$app/state";
     import ProjectTabs from "$lib/components/projects/ProjectTabs.svelte";
-    import SupportPanel from "$lib/components/projects/SupportPanel.svelte";
+    import ProjectCommunity from "$lib/components/projects/ProjectCommunity.svelte";
+    import ActivityGraph from "$lib/components/shared/ActivityGraph.svelte";
+    import Follow from "$lib/components/shared/Follow.svelte";
     import ReactionBar from "$lib/components/shared/ReactionBar.svelte";
     import type { PageProps } from "./$types";
     import {
@@ -11,15 +15,7 @@
         getProjectStageInfo,
     } from "$lib/constants/project";
     import { getProjectSuccessToastMessage } from "$lib/shared/project-form";
-    import {
-        Github,
-        Globe,
-        Calendar,
-        Pencil,
-        ArrowRight,
-        CheckCircle2,
-        X,
-    } from "lucide-svelte";
+    import { Github, Globe, Calendar, Pencil, ArrowRight, CheckCircle2, X } from "lucide-svelte";
     import { formatDistanceToNow } from "date-fns";
     import { ja } from "date-fns/locale";
     import { fly } from "svelte/transition";
@@ -27,7 +23,7 @@
     let { data }: PageProps = $props();
 
     let project = $derived(data.project);
-    let activeTab = $state("overview");
+    let activeTab = $derived(data.community?.tab ?? "overview");
     let activeImageIndex = $state(0);
     let toastMessage = $state("");
     let showToast = $state(false);
@@ -57,33 +53,40 @@
         }
 
         url.searchParams.delete("toast");
-        const nextUrl = `${url.pathname}${url.search}${url.hash}`;
-        window.history.replaceState(window.history.state, "", nextUrl);
+        void goto(url, { state: page.state, shallow: true, replace: true });
     }
 
     let statusInfo = $derived(getProjectStatusInfo(project.status));
     let stageInfo = $derived(getProjectStageInfo(project.projectStage));
-    let helpTypeInfo = $derived(project.helpTypes.map((helpType) => ({
-        value: helpType,
-        ...getProjectHelpTypeInfo(helpType),
-    })));
+    let helpTypeInfo = $derived(
+        project.helpTypes.map((helpType) => ({
+            value: helpType,
+            ...getProjectHelpTypeInfo(helpType),
+        })),
+    );
     let heroImage = $derived(project.images[activeImageIndex] ?? null);
     $effect(() => {
         if (activeImageIndex >= project.images.length) {
             activeImageIndex = 0;
         }
     });
-    let publishChecklist = $derived(getProjectPublishChecklist({
-        highlights: project.highlights,
-        nextMilestone: project.nextMilestone,
-        feedbackRequest: project.feedbackRequest,
-        tags: project.tags,
-        publicUrl: project.publicUrl,
-        repoUrl: project.repoUrl,
-        demoUrl: project.demoUrl,
-        images: project.images,
-    }));
-    let showOwnerChecklist = $derived(data.canEdit && !publishChecklist.every((item) => item.complete));
+    let publishChecklist = $derived(
+        getProjectPublishChecklist({
+            highlights: project.highlights,
+            nextMilestone: project.nextMilestone,
+            feedbackRequest: project.feedbackRequest,
+            tags: project.tags,
+            publicUrl: project.publicUrl,
+            repoUrl: project.repoUrl,
+            demoUrl: project.demoUrl,
+            images: project.images,
+        }),
+    );
+    let showOwnerChecklist = $derived(
+        data.canEdit &&
+            project.status === "published" &&
+            !publishChecklist.every((item) => item.complete),
+    );
 
     $effect(() => {
         if (!data.successToast) {
@@ -98,7 +101,7 @@
             showToast = false;
             toastTimer = null;
         }, 4000);
-        
+
         return () => {
             clearToastTimer();
         };
@@ -132,63 +135,59 @@
     </div>
 {/if}
 
-<div class="bg-white border-b border-gray-200 -mt-8 mb-8 pb-8 pt-12">
+<div class="bg-white border-b border-gray-200 -mt-8 mb-8 pb-6 pt-6">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex flex-col md:flex-row gap-8">
-            <div
-                class="w-full md:w-1/2 aspect-video bg-gray-100 rounded-xl overflow-hidden shadow-sm relative"
-            >
-                {#if heroImage}
+        <div class="flex flex-col md:flex-row gap-5 md:gap-8">
+            {#if heroImage}
+                <div
+                    class="w-full md:w-1/2 aspect-video bg-gray-100 rounded-xl overflow-hidden shadow-sm relative"
+                >
                     <img
                         src={heroImage}
                         alt={`${project.title} のスクリーンショット`}
                         class="w-full h-full object-cover"
                     />
-                {:else}
-                    <div
-                        class="flex items-center justify-center h-full text-gray-400 font-bold"
-                    >
-                        NO IMAGE
-                    </div>
-                {/if}
-
-                {#if project.images.length > 1}
-                    <div class="absolute inset-x-0 bottom-0 flex gap-2 overflow-x-auto bg-gradient-to-t from-black/60 to-transparent p-3">
-                        {#each project.images as imageUrl, index}
-                            <button
-                                type="button"
-                                class="overflow-hidden rounded-lg border-2 transition {index === activeImageIndex
-                                    ? 'border-white shadow-lg'
-                                    : 'border-white/40 opacity-80 hover:opacity-100'}"
-                                onclick={() => (activeImageIndex = index)}
-                            >
-                                <img
-                                    src={imageUrl}
-                                    alt={`${project.title} のスクリーンショット ${index + 1}`}
-                                    class="h-14 w-24 object-cover"
-                                />
-                            </button>
-                        {/each}
-                    </div>
-                {/if}
-            </div>
-
-            <div class="flex-1">
-                <div class="flex items-center gap-2 mb-2">
+                    {#if project.images.length > 1}
+                        <div
+                            class="absolute inset-x-0 bottom-0 flex gap-2 overflow-x-auto bg-gradient-to-t from-black/60 to-transparent p-3"
+                        >
+                            {#each project.images as imageUrl, index}
+                                <button
+                                    type="button"
+                                    class="overflow-hidden rounded-lg border-2 transition {index ===
+                                    activeImageIndex
+                                        ? 'border-white shadow-lg'
+                                        : 'border-white/40 opacity-80 hover:opacity-100'}"
+                                    aria-label={"画像" + (index + 1) + "を表示"}
+                                    aria-pressed={index === activeImageIndex}
+                                    onclick={() => (activeImageIndex = index)}
+                                >
+                                    <img
+                                        src={imageUrl}
+                                        alt={`${project.title} のスクリーンショット ${index + 1}`}
+                                        class="h-14 w-24 object-cover"
+                                    />
+                                </button>
+                            {/each}
+                        </div>
+                    {/if}
+                </div>
+            {/if}
+            <div class="flex-1 min-w-0">
+                <div class="row mb-2">
                     <span
                         class="px-2 py-1 rounded text-xs font-bold bg-indigo-100 text-indigo-700 tracking-widest"
                         >{statusInfo.label}</span
                     >
-                    <span
-                        class="px-2 py-1 rounded-full border text-xs font-bold {stageInfo.badgeClass}"
-                    >
+                    <span class="px-2 py-1 rounded-full border text-xs font-bold {stageInfo.badgeClass}">
                         {stageInfo.label}
                     </span>
                     <span class="text-sm text-gray-500 flex items-center">
-                        <Calendar class="w-4 h-4 mr-1" /> updated {formatDistanceToNow(
-                            new Date(project.updatedAt),
-                            { addSuffix: true, locale: ja },
-                        )}
+                        <Calendar class="w-4 h-4 mr-1" />
+                        {formatDistanceToNow(new Date(project.updatedAt), {
+                            addSuffix: true,
+                            locale: ja,
+                        })} 更新
                     </span>
                 </div>
 
@@ -214,19 +213,19 @@
                     class="flex items-center gap-3 mb-6 p-3 bg-gray-50 rounded-lg inline-flex hover:bg-gray-100 transition-colors"
                 >
                     <img
-                        src={project.ownerAvatarUrl || "https://i.pravatar.cc/150?u=project-owner"}
+                        src={project.ownerAvatarUrl || "/avatar.svg"}
                         alt=""
                         class="w-10 h-10 rounded-full"
                     />
                     <div>
-                        <div class="text-xs text-gray-500">Created by</div>
+                        <div class="text-xs text-gray-500">オーナー</div>
                         <div class="font-bold text-gray-900">
-                            {project.ownerName || "Unknown"}
+                            {project.ownerName || "ユーザー"}
                         </div>
                     </div>
                 </a>
 
-                <div class="flex gap-3">
+                <div class="row text-sm sm:text-base [&_a]:whitespace-nowrap [&_a]:max-sm:px-3">
                     {#if data.canEdit}
                         <a
                             href="/projects/{project.id}/edit"
@@ -239,15 +238,25 @@
                         <a
                             href={project.publicUrl}
                             target="_blank"
+                            rel="noopener noreferrer"
                             class="flex-1 flex items-center justify-center gap-2 bg-indigo-600 text-white px-4 py-2.5 rounded-lg font-bold hover:bg-indigo-700 transition"
                         >
                             <Globe class="w-4 h-4" /> サイトを見る
                         </a>
                     {/if}
+                    {#if project.demoUrl}
+                        <a
+                            href={project.demoUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="secondary">デモを見る</a
+                        >
+                    {/if}
                     {#if project.repoUrl}
                         <a
                             href={project.repoUrl}
                             target="_blank"
+                            rel="noopener noreferrer"
                             class="flex items-center justify-center gap-2 bg-gray-800 text-white px-4 py-2.5 rounded-lg font-medium hover:bg-gray-900 transition"
                         >
                             <Github class="w-4 h-4" /> GitHub
@@ -257,14 +266,27 @@
             </div>
         </div>
 
-        <div class="mt-6">
-            <ReactionBar
-                targetId={project.id}
-                targetType="project"
-                reactions={data.projectReactions}
-            />
-        </div>
-
+        {#if data.community}
+            <div class="row mt-5">
+                <Follow
+                    targetType="project"
+                    targetId={project.id}
+                    stats={data.community.followers}
+                    canFollow={Boolean(data.me) && !data.canEdit}
+                />
+                <a class="link" href="/timeline?scope=project&id={project.id}">作品の投稿を見る</a>
+                {#each data.community.events as event}<a href="/events/{event.id}" class="chip"
+                        >{event.title}</a
+                    >{/each}
+            </div>
+            <div class="mt-6">
+                <ReactionBar
+                    targetId={project.id}
+                    targetType="project"
+                    reactions={data.projectReactions}
+                />
+            </div>
+        {/if}
         {#if showOwnerChecklist}
             <div class="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4">
                 <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -308,16 +330,17 @@
 </div>
 
 <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
-    <ProjectTabs bind:activeTab />
-
+    {#if data.community}
+        <div id="project-tabs" class="scroll-mt-20">
+            <ProjectTabs {activeTab} counts={data.community.counts} />
+        </div>
+    {/if}
     <div class="min-h-[300px]">
         {#if activeTab === "overview"}
             <div class="space-y-8 text-gray-800">
                 {#if project.problemStatement}
                     <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-                        <h3 class="text-xl font-bold text-gray-900">
-                            誰のどんな課題を解決するか
-                        </h3>
+                        <h3 class="text-xl font-bold text-gray-900">誰のどんな課題を解決するか</h3>
                         <p class="mt-3 whitespace-pre-wrap text-gray-700">
                             {project.problemStatement}
                         </p>
@@ -326,9 +349,7 @@
 
                 {#if project.highlights.length > 0}
                     <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-                        <h3 class="text-xl font-bold text-gray-900">
-                            できること・見どころ
-                        </h3>
+                        <h3 class="text-xl font-bold text-gray-900">できること・見どころ</h3>
                         <ul class="mt-4 space-y-3">
                             {#each project.highlights as highlight}
                                 <li class="flex items-start gap-3">
@@ -372,9 +393,7 @@
                         <h3 class="text-xl font-bold text-gray-900">次の一歩</h3>
                         {#if project.nextMilestone}
                             <div class="mt-4">
-                                <div class="text-sm font-bold text-gray-500">
-                                    次のマイルストーン
-                                </div>
+                                <div class="text-sm font-bold text-gray-500">次のマイルストーン</div>
                                 <p class="mt-1 text-gray-700">{project.nextMilestone}</p>
                             </div>
                         {/if}
@@ -394,11 +413,7 @@
                         <h3 class="text-xl font-bold text-gray-900">使用技術・タグ</h3>
                         <div class="mt-4 flex flex-wrap gap-2">
                             {#each project.tags as tag}
-                                <span
-                                    class="rounded-full bg-gray-100 px-3 py-1 text-sm font-medium text-gray-700"
-                                >
-                                    #{tag}
-                                </span>
+                                <a href="/projects?tag={encodeURIComponent(tag)}" class="chip">#{tag}</a>
                             {/each}
                         </div>
                     </section>
@@ -413,17 +428,16 @@
                     </section>
                 {/if}
             </div>
-        {:else if activeTab === "support"}
-            <SupportPanel {project} />
-        {:else}
-            <div
-                class="flex flex-col items-center justify-center h-40 text-gray-400 border-2 border-dashed border-gray-200 rounded-xl"
-            >
-                <span class="font-bold text-lg mb-1">Coming Soon</span>
-                <span class="text-sm"
-                    >"{activeTab}" タブは現在開発中です (Mock)</span
-                >
-            </div>
+            {#if data.community?.stats}<div class="mt-6">
+                    <ActivityGraph stats={data.community.stats} />
+                </div>{/if}
+        {:else if data.community}
+            <ProjectCommunity
+                data={data.community}
+                projectId={project.id}
+                userId={data.me?.id}
+                owner={data.canEdit}
+            />
         {/if}
     </div>
 </div>

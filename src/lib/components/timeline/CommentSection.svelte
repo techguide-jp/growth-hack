@@ -315,15 +315,15 @@
             >
                 <img
                     src={comment.author.avatarUrl ||
-                        `https://i.pravatar.cc/150?u=${encodeURIComponent(comment.author.id)}`}
+                        "/avatar.svg"}
                     alt=""
                     class="w-8 h-8 rounded-full bg-gray-200 flex-shrink-0"
                 />
                 <div class="flex-1">
                     <div class="flex justify-between items-start">
-                        <div class="font-bold text-gray-900">
+                        <a href="/users/{comment.author.id}" class="font-bold text-gray-900 hover:text-indigo-700">
                             {comment.author.displayName}
-                        </div>
+                        </a>
                         <div class="text-xs text-gray-400">
                             {formatDistanceToNow(new Date(comment.createdAt), {
                                 addSuffix: true,
@@ -359,7 +359,7 @@
             <input
                 type="text"
                 bind:value={newCommentBody}
-                placeholder="コメントを書く..."
+                aria-label="コメントを書く" placeholder="コメントを書く..."
                 class="w-full text-sm rounded-full border-gray-300 pl-4 pr-10 py-2 focus:ring-indigo-500 focus:border-indigo-500 bg-gray-50 hover:bg-white transition-colors"
                         onkeydown={(event) => {
                             if (event.key === "Enter" && !event.isComposing) {
@@ -369,11 +369,11 @@
                         }}
             />
             <button
-                class="absolute right-2 top-1.5 text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
+                aria-label={isSubmitting?"コメント送信中":"コメントを送信"} aria-busy={isSubmitting} class="absolute right-0 top-0 min-w-10 min-h-10 grid place-items-center text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
                 disabled={!newCommentBody.trim() || isSubmitting}
                 onclick={handleAdd}
             >
-                <Send class="w-4 h-4" />
+                {#if isSubmitting}…{:else}<Send class="w-4 h-4" />{/if}
             </button>
         </div>
     {:else}

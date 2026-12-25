@@ -1,4 +1,7 @@
 node_modules
+/other/
+/test-results/
+/playwright-report/
 
 # Output
 .output

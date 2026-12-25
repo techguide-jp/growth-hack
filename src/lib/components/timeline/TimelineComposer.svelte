@@ -2,7 +2,7 @@
     import { invalidate } from "$app/navigation";
     import { page } from "$app/state";
     import { sessionUser } from "$lib/stores/session";
-    import type { TimelinePostType } from "$lib/shared/domain";
+    import type { UserTimelinePostType } from "$lib/shared/domain";
     import { TIMELINE_INVALIDATION_KEY } from "$lib/shared/timeline";
     import { Rocket, HelpCircle, Trophy } from "lucide-svelte";
     import clsx from "clsx";
@@ -14,22 +14,32 @@
 
     interface Props {
         projects?: TimelineComposerProject[];
+        events?: TimelineComposerProject[];
+        initialEvent?: string;
+        initialProject?: string;
         invalidateKey?: string;
     }
 
-    let { projects = [], invalidateKey = TIMELINE_INVALIDATION_KEY }: Props = $props();
+    let {
+        projects = [],
+        events = [],
+        initialEvent = "",
+        initialProject = "",
+        invalidateKey = TIMELINE_INVALIDATION_KEY,
+    }: Props = $props();
 
-    let type: TimelinePostType = $state("progress");
+    let type: UserTimelinePostType = $state("progress");
     let body = $state("");
     let title = $state("");
     let meta = $state({ situation: "", problem: "", tried: "", environment: "" });
-    let selectedProjectId = $state("");
+    let selectedProjectId = $state((() => initialProject)());
+    let selectedEventId = $state((() => initialEvent)());
     let errorMessage = $state("");
     let isSubmitting = $state(false);
 
-    let loginHref = $derived(`/login?next=${encodeURIComponent(
-        `${page.url.pathname}${page.url.search}`,
-    )}`);
+    let loginHref = $derived(
+        `/login?next=${encodeURIComponent(`${page.url.pathname}${page.url.search}`)}`,
+    );
 
     const TYPES = [
         {
@@ -61,6 +71,7 @@
 
         errorMessage = "";
         isSubmitting = true;
+        let saved = false;
 
         try {
             const response = await fetch("/api/timeline", {
@@ -72,26 +83,30 @@
                     type,
                     title: type !== "progress" ? title : undefined,
                     body,
+                    eventId: selectedEventId || undefined,
                     projectId: selectedProjectId || undefined,
                     questionMeta: type === "question" ? { ...meta } : undefined,
                 }),
             });
 
-            const payload = (await response.json().catch(() => null)) as
-                | { message?: string }
-                | null;
+            const payload = (await response.json().catch(() => null)) as { message?: string } | null;
 
             if (!response.ok) {
-                errorMessage =
-                    payload?.message ?? "投稿の保存に失敗しました。";
+                errorMessage = payload?.message ?? "投稿の保存に失敗しました。";
                 return;
             }
 
+            saved = true;
             body = "";
             title = "";
             meta = { situation: "", problem: "", tried: "", environment: "" };
-            selectedProjectId = "";
+            selectedProjectId = initialProject;
+            selectedEventId = initialEvent;
             await invalidate(invalidateKey);
+        } catch {
+            errorMessage = saved
+                ? "投稿を保存しました。再読み込みすると最新の内容を確認できます。"
+                : "通信できませんでした。入力を残したまま再試行できます。";
         } finally {
             isSubmitting = false;
         }
@@ -103,11 +118,12 @@
         {#each TYPES as t}
             <button
                 class={clsx(
-                    "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg border font-medium transition-all",
+                    "flex-1 flex items-center justify-center gap-1 sm:gap-2 py-2.5 rounded-lg border text-xs sm:text-base font-medium transition-all",
                     type === t.id
                         ? `${t.color} border-current ring-1 ring-inset`
                         : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50",
                 )}
+                aria-pressed={type === t.id}
                 disabled={isSubmitting}
                 onclick={() => (type = t.id)}
             >
@@ -118,14 +134,15 @@
     </div>
 
     {#if $sessionUser}
-        <form onsubmit={handleSubmit} class="space-y-3">
+        <form method="post" onsubmit={handleSubmit} class="space-y-3">
             {#if projects.length > 0}
                 <div>
                     <select
+                        aria-label="関連するプロジェクト"
                         bind:value={selectedProjectId}
-                        class="text-sm border-gray-300 rounded-md shadow-sm focus:border-indigo-500 focus:ring-indigo-500 w-full md:w-auto"
+                        class="field w-full"
                     >
-                        <option value="">(プロジェクトに関連付ける)</option>
+                        <option value="">作品を選択（任意）</option>
                         {#each projects as project}
                             <option value={project.id}>{project.title}</option>
                         {/each}
@@ -133,50 +150,57 @@
                 </div>
             {/if}
 
+            {#if events.length}
+                <select class="field w-full" aria-label="関連するイベント" bind:value={selectedEventId}>
+                    <option value="">イベントを選択（任意）</option>
+                    {#each events as event}<option value={event.id}>{event.title}</option>{/each}
+                </select>
+            {/if}
+
             {#if type === "progress"}
                 <textarea
                     bind:value={body}
+                    aria-label="進捗本文"
                     placeholder="今日やったこと、次やること..."
                     rows="3"
-                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+                    class="block w-full rounded-md border p-3 border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
                 ></textarea>
             {:else if type === "showcase"}
                 <input
                     type="text"
                     bind:value={title}
+                    aria-label="成果のタイトル"
                     placeholder="何ができた？（例: ログイン機能を実装しました！）"
-                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm font-bold"
+                    class="block w-full rounded-md border p-3 border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm font-bold"
                 />
                 <textarea
                     bind:value={body}
+                    aria-label="成果の本文"
                     placeholder="アピールポイント、URL、スクショの場所など..."
                     rows="3"
-                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+                    class="block w-full rounded-md border p-3 border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
                 ></textarea>
             {:else if type === "question"}
                 <input
                     type="text"
                     bind:value={title}
+                    aria-label="相談タイトル"
                     placeholder="困りごとを一言で（例: Vercelへのデプロイが失敗する）"
-                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm font-bold"
+                    class="block w-full rounded-md border p-3 border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm font-bold"
                 />
 
-                <div
-                    class="grid grid-cols-1 gap-3 p-3 bg-orange-50 rounded-lg border border-orange-100"
-                >
+                <div class="grid grid-cols-1 gap-3 p-3 bg-orange-50 rounded-lg border border-orange-100">
                     <div>
                         <label
                             for="question-situation"
-                            class="block text-xs font-semibold text-orange-800 mb-1"
-                            >状況</label
+                            class="block text-xs font-semibold text-orange-800 mb-1">状況</label
                         >
                         <textarea
                             id="question-situation"
                             bind:value={meta.situation}
                             rows="2"
-                            class="w-full text-xs rounded border-orange-200"
-                            placeholder="何をしようとしてどうなったか"
-                        ></textarea>
+                            class="w-full text-sm rounded border border-orange-200 p-2 bg-white"
+                            placeholder="何をしようとしてどうなったか"></textarea>
                     </div>
                     <div>
                         <label
@@ -188,35 +212,30 @@
                             id="question-problem"
                             bind:value={meta.problem}
                             rows="2"
-                            class="w-full text-xs rounded border-orange-200"
-                            placeholder="具体的なエラーメッセージや現象"
-                        ></textarea>
+                            class="w-full text-sm rounded border border-orange-200 p-2 bg-white"
+                            placeholder="具体的なエラーメッセージや現象"></textarea>
                     </div>
                     <div>
                         <label
                             for="question-tried"
-                            class="block text-xs font-semibold text-orange-800 mb-1"
-                            >試したこと</label
+                            class="block text-xs font-semibold text-orange-800 mb-1">試したこと</label
                         >
                         <textarea
                             id="question-tried"
                             bind:value={meta.tried}
                             rows="1"
-                            class="w-full text-xs rounded border-orange-200"
-                            placeholder="検索して試した解決策など"
-                        ></textarea>
+                            class="w-full text-sm rounded border border-orange-200 p-2 bg-white"
+                            placeholder="検索して試した解決策など"></textarea>
                     </div>
                     <div>
-                        <label
-                            for="env-input"
-                            class="block text-xs font-semibold text-orange-800 mb-1"
+                        <label for="env-input" class="block text-xs font-semibold text-orange-800 mb-1"
                             >環境</label
                         >
                         <input
                             id="env-input"
                             type="text"
                             bind:value={meta.environment}
-                            class="w-full text-xs rounded border-orange-200"
+                            class="w-full text-sm rounded border border-orange-200 p-2 bg-white"
                             placeholder="OS, 言語バージョン, FWなど"
                         />
                     </div>
@@ -224,9 +243,10 @@
 
                 <textarea
                     bind:value={body}
-                    placeholder="補足情報があれば..."
+                    aria-label="相談本文"
+                    placeholder="相談内容を入力してください（必須）"
                     rows="2"
-                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
+                    class="block w-full rounded-md border p-3 border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm"
                 ></textarea>
             {/if}
 
@@ -246,9 +266,7 @@
         </form>
     {:else}
         <div class="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-6 text-center">
-            <p class="text-sm text-gray-600">
-                投稿や相談をするにはログインが必要です。
-            </p>
+            <p class="text-sm text-gray-600">投稿や相談をするにはログインが必要です。</p>
             <a
                 href={loginHref}
                 class="mt-4 inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"

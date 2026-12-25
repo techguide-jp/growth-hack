@@ -1,0 +1,32 @@
+name: Growth Hach CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      APP_ENV: ci
+      BETTER_AUTH_URL: http://127.0.0.1:54219
+      BETTER_AUTH_SECRET: isolated-ci-placeholder-test-only-no-live-data
+      DATABASE_URL: postgresql://postgres@127.0.0.1:56491/postgres
+      MEDIA_STORAGE_DRIVER: local
+      NOTIFICATION_EMAIL_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - run: pnpm run vercel:build
+      - run: pnpm run audit

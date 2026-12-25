@@ -33,7 +33,14 @@ function optionalTextFieldSchema(label: string, maxLength: number) {
   );
 }
 
-const urlFieldSchema = z.string().trim().url("URL形式で入力してください。");
+const urlFieldSchema = z
+  .string()
+  .trim()
+  .url("URL形式で入力してください。")
+  .refine(
+    (value) => /^https?:\/\//i.test(value),
+    "http または https のURLを入力してください。",
+  );
 const isoDatetimeStringSchema = z
   .string()
   .trim()
@@ -104,6 +111,14 @@ export const TIMELINE_POST_TYPE_VALUES = [
   "progress",
   "question",
   "showcase",
+  "project_created",
+  "project_update",
+  "goal_completed",
+] as const;
+export const USER_TIMELINE_POST_TYPE_VALUES = [
+  "progress",
+  "question",
+  "showcase",
 ] as const;
 export const TIMELINE_POST_STATUS_VALUES = ["open", "solved"] as const;
 export const TIMELINE_VISIBILITY_VALUES = ["public"] as const;
@@ -134,6 +149,8 @@ export type HelpWantedStatus = (typeof HELP_WANTED_STATUS_VALUES)[number];
 export type JoinRequestStatus = (typeof JOIN_REQUEST_STATUS_VALUES)[number];
 export type ConversationType = (typeof CONVERSATION_TYPE_VALUES)[number];
 export type TimelinePostType = (typeof TIMELINE_POST_TYPE_VALUES)[number];
+export type UserTimelinePostType =
+  (typeof USER_TIMELINE_POST_TYPE_VALUES)[number];
 export type TimelinePostStatus = (typeof TIMELINE_POST_STATUS_VALUES)[number];
 export type TimelineVisibility = (typeof TIMELINE_VISIBILITY_VALUES)[number];
 export type EmailOutboxStatus = (typeof EMAIL_OUTBOX_STATUS_VALUES)[number];
@@ -155,6 +172,9 @@ export const helpWantedStatusSchema = z.enum(HELP_WANTED_STATUS_VALUES);
 export const joinRequestStatusSchema = z.enum(JOIN_REQUEST_STATUS_VALUES);
 export const conversationTypeSchema = z.enum(CONVERSATION_TYPE_VALUES);
 export const timelinePostTypeSchema = z.enum(TIMELINE_POST_TYPE_VALUES);
+export const userTimelinePostTypeSchema = z.enum(
+  USER_TIMELINE_POST_TYPE_VALUES,
+);
 export const timelinePostStatusSchema = z.enum(TIMELINE_POST_STATUS_VALUES);
 export const timelineVisibilitySchema = z.enum(TIMELINE_VISIBILITY_VALUES);
 export const emailOutboxStatusSchema = z.enum(EMAIL_OUTBOX_STATUS_VALUES);
@@ -230,7 +250,10 @@ export const createProjectInputSchema = z.object({
   demoUrl: optionalUrlFieldSchema,
   tags: projectTagsSchema.default([]),
   status: projectStatusSchema.default("draft"),
-  eventIds: z.array(entityIdSchema).max(10).default([]),
+  eventIds: z
+    .array(entityIdSchema)
+    .max(10, "イベントは10件まで選択できます。")
+    .optional(),
 });
 
 export const updateProjectInputSchema = createProjectInputSchema;
@@ -248,7 +271,7 @@ export type TimelineQuestionMeta = z.infer<typeof timelineQuestionMetaSchema>;
 
 export const createTimelinePostInputSchema = z
   .object({
-    type: timelinePostTypeSchema,
+    type: userTimelinePostTypeSchema,
     title: optionalTextFieldSchema("タイトル", 120),
     body: optionalTextFieldSchema("本文", 10000),
     projectId: optionalEntityIdSchema,
@@ -353,6 +376,19 @@ export const createHelpWantedInputSchema = z.object({
 });
 export type CreateHelpWantedInput = z.infer<typeof createHelpWantedInputSchema>;
 
+// 部分更新では新規作成時の初期値で既存のスキル・募集状態を上書きしない。
+export const updateHelpWantedInputSchema = createHelpWantedInputSchema
+  .omit({ projectId: true })
+  .extend({
+    skills: createHelpWantedInputSchema.shape.skills.removeDefault(),
+    status: helpWantedStatusSchema,
+  })
+  .partial()
+  .refine(
+    (fields) => Object.keys(fields).length > 0,
+    "変更する項目を指定してください。",
+  );
+
 export const createJoinRequestInputSchema = z.object({
   projectId: entityIdSchema,
   message: textFieldSchema("参加申請メッセージ", 2000),
@@ -397,6 +433,17 @@ export const createEventInputSchema = z
     },
   );
 export type CreateEventInput = z.infer<typeof createEventInputSchema>;
+
+export const updateEventInputSchema = z
+  .object({
+    ...createEventInputSchema.shape,
+    status: eventStatusSchema,
+  })
+  .partial()
+  .refine(
+    (fields) => Object.keys(fields).length > 0,
+    "変更する項目を指定してください。",
+  );
 
 export const createAnnouncementInputSchema = z
   .object({

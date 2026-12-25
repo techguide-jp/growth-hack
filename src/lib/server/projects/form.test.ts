@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  getProjectFormValues,
   validateProjectDraftId,
   validateProjectFormValues,
 } from "$lib/server/projects/form";
@@ -47,6 +48,27 @@ describe("project draft id validation", () => {
 });
 
 describe("project form validation", () => {
+  it("イベント欄がない編集と、チェックをすべて外す操作を区別する", () => {
+    const data = new FormData();
+    expect(getProjectFormValues(data).eventIds).toBeUndefined();
+    data.set("eventsEditable", "1");
+    expect(getProjectFormValues(data).eventIds).toEqual([]);
+    for (const id of ["ev1", "ev1", "ev2"]) data.append("eventIds", id);
+    expect(getProjectFormValues(data).eventIds).toEqual(["ev1", "ev2"]);
+  });
+  it("イベントを11件以上選んだときは該当欄にエラーを返す", () => {
+    const result = validateProjectFormValues(
+      createValues({
+        eventIds: Array.from({ length: 11 }, (_, i) => "ev" + i),
+      }),
+      { targetStatus: "draft", pendingImageCount: 0 },
+    );
+    expect(result.success).toBe(false);
+    if (!result.success)
+      expect(result.errors.eventIds).toContain(
+        "イベントは10件まで選択できます。",
+      );
+  });
   it("公開時の不足項目をまとめて返し、先頭項目を示す", () => {
     const result = validateProjectFormValues(
       createValues({

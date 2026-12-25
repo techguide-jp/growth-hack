@@ -9,6 +9,10 @@
 - `/src/routes/projects/[id]/+page.svelte`（詳細）
 - `/src/routes/messages/+page.svelte`（会話一覧）
 - `/src/routes/messages/[id]/+page.svelte`（スレッド）
+- `/src/routes/users/[id]/+page.svelte`（公開プロフィール）
+- `/src/routes/events/[id]/+page.svelte`（イベントルーム）
+- `/src/routes/dashboard/+page.svelte`
+- `/src/routes/notifications/+page.svelte`
 - `/src/routes/settings/+page.svelte`
 - `/src/routes/admin/+page.svelte`
 
@@ -21,54 +25,35 @@
   - 相談テンプレ入力（固定）
 - `TimelinePostCard.svelte`
   - 投稿表示、関連プロジェクト/イベント表示
-- `SolvePanel.svelte`
-  - ベスト回答選択、解決済み表示
-- `ReactionBar.svelte`
-  - 5種類リアクション
-- `CommentList.svelte` / `CommentForm.svelte`
+- `CommentSection.svelte` でコメント・ベスト回答選択・解決済み表示を扱う。作品と更新にも使用する。
+- `ReactionBar.svelte` で5種類のリアクションを登録・解除する。
 
 ### 2.2 プロジェクト
 
-- `ProjectCard.svelte`（一覧カード）
-- `ProjectTabs.svelte`
-- `ProjectMeta.svelte`（URL/Repo/タグ/メンバー）
-- `ScreenshotGallery.svelte`
-- `UpdateTimeline.svelte` / `UpdateEditor.svelte`
-- `ReviewSummary.svelte` / `ReviewForm.svelte`
+- `ProjectCard.svelte` は作品の概要、作者とタグ検索へのリンクを表示する。
+- `ProjectEditorForm.svelte` が基本情報、画像、タグとイベントの編集を受け持つ。`ProjectTagInput.svelte` は候補をクリックまたは矢印キーと Enter で追加する。
+- `ProjectTabs.svelte` でURLのタブを切り替える。概要と画像は詳細ページに表示する。
+- `ProjectCommunity.svelte` が更新・レビュー・コメント・ロードマップを表示し、メンバー会話への入口を提供する。
+- `SupportPanel.svelte` では外部リンク、支援の記録、一覧と確定合計を扱う。確定・取消・却下の操作はダッシュボードと共通の `SupportActions.svelte` が担当する。
+- `Collaboration.svelte` は仲間募集・参加申請とオーナーによる審査を扱う。
+- `Follow.svelte` と `ActivityGraph.svelte` は作品とプロフィールで共有する。
 
-### 2.3 支援
+### 2.3 メッセージと通知
 
-- `SupportLinks.svelte`
-- `SupportRecordCreateForm.svelte`
-- `SupportRecordList.svelte`
-- `SupportSummary.svelte`
-- `OwnerConfirmButton.svelte`
+- `/messages` は会話ごとの最新メッセージ・未読数を表示する。スレッドでは最新画面を開いたときに表示済みのメッセージまで既読にする。
+- `+layout.svelte` の未読数、`/notifications` の個別・一括既読、`/settings` の通知設定は同じ利用者の保存データを参照する。
+- JSON形式の送信には `ApiForm.svelte` を使用する。送信中の操作を制限し、失敗時にフォームの値を保持する。
 
-### 2.4 仲間
+### 2.4 運営
 
-- `HelpWantedList.svelte` / `HelpWantedForm.svelte`
-- `JoinRequestForm.svelte` / `JoinRequestPanel.svelte`
+- 管理画面では `EventForm.svelte` からイベントを作成・変更する。告知は全体または公開中のイベントを明示して配信する。
+- `Notices.svelte` で対象に応じた告知をホーム・イベント一覧・イベントルームに表示する。
 
-### 2.5 メッセージ
+## 3. 状態管理
 
-- `ConversationList.svelte`
-- `MessageThread.svelte`
-- `MessageComposer.svelte`
-- `UnreadBadge.svelte`
-
-### 2.6 通知/設定
-
-- `NotificationBell.svelte`
-- `NotificationList.svelte`
-- `NotificationSettingsForm.svelte`
-- `FocusSettingsForm.svelte`
-
-## 3. ストア/状態管理（例）
-
-- `src/lib/stores/session.ts`（ログイン状態）
-- `src/lib/stores/preferences.ts`（フォーカス設定）
-- `src/lib/stores/notifications.ts`
-- `src/lib/stores/messages.ts`
+- `src/lib/stores/session.ts` はログイン中の表示に使う。サーバーでは `event.locals` で認証を確認する。
+- フォーカス、通知設定、未読数はレイアウトのサーバー処理から渡す。ページごとの表示内容は各ルートの `+page.server.ts` から取得する。
+- `src/lib/server/community/` と `src/lib/server/repositories/` で権限判定・保存・集計を行う。通知は対象の書き込みと同じトランザクションで登録する。
 
 ## 4. 実装上の注意
 

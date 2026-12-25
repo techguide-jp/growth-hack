@@ -1,37 +1,27 @@
 <script lang="ts">
-    interface Props {
-        activeTab?: string;
-    }
-
-    let { activeTab = $bindable("overview") }: Props = $props();
-
-    const TABS = [
-        { id: "overview", label: "概要" },
-        { id: "updates", label: "更新(3)" },
-        { id: "reviews", label: "レビュー(5)" },
-        { id: "comments", label: "コメント" },
-        { id: "help", label: "仲間募集" },
-        { id: "support", label: "応援・支援" },
-        { id: "chat", label: "会話" },
-    ];
-
-    function setTab(id: string) {
-        activeTab = id;
-    }
+  let { activeTab, counts }: { activeTab: string; counts: Record<string, number> } = $props();
+  const tabs = {
+    overview: "概要",
+    updates: "更新",
+    roadmap: "ロードマップ",
+    reviews: "レビュー",
+    comments: "コメント",
+    help: "仲間募集",
+    support: "応援・支援",
+    chat: "会話",
+  };
 </script>
 
-<div class="border-b border-gray-200 mb-6">
-    <nav class="-mb-px flex space-x-6 overflow-x-auto" aria-label="Tabs">
-        {#each TABS as tab}
-            <button
-                onclick={() => setTab(tab.id)}
-                class="{activeTab === tab.id
-                    ? 'border-indigo-500 text-indigo-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}
-          whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors"
-            >
-                {tab.label}
-            </button>
-        {/each}
-    </nav>
-</div>
+<nav class="row border-b border-gray-200 mb-6 gap-1 sm:gap-3" aria-label="作品の詳細">
+  {#each Object.entries(tabs) as [id, label]}
+    <a
+      href="?tab={id}#project-tabs"
+      class="border-b-2 px-2 py-3 text-sm font-medium {activeTab === id
+        ? 'border-indigo-600 text-indigo-700'
+        : 'border-transparent hover:border-gray-400 text-gray-600'}"
+      aria-current={activeTab === id ? "page" : undefined}
+    >
+      {label}{counts[id] != null ? " (" + counts[id] + ")" : ""}
+    </a>
+  {/each}
+</nav>

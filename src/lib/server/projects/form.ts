@@ -68,6 +68,11 @@ export function getProjectFormValues(formData: FormData): ProjectFormValues {
     repoUrl: getStringEntry(formData, "repoUrl"),
     demoUrl: getStringEntry(formData, "demoUrl"),
     tags: getStringEntry(formData, "tags"),
+    // 一覧を表示しなかった旧フォーム・部分更新と、すべて解除した操作を区別する。
+    eventIds:
+      formData.has("eventsEditable") || formData.has("eventIds")
+        ? [...new Set(formData.getAll("eventIds").map(String))]
+        : undefined,
     uploadedImagesJson: getStringEntry(formData, "uploadedImagesJson"),
     draftProjectId: getStringEntry(formData, "draftProjectId"),
     keptImagesJson: getStringEntry(formData, "keptImagesJson"),
@@ -271,7 +276,7 @@ export function validateProjectFormValues(
     demoUrl: values.demoUrl,
     tags: parseDelimitedValues(values.tags),
     status: context.targetStatus,
-    eventIds: [],
+    eventIds: values.eventIds,
   });
 
   const fallbackChecklist = getProjectPublishChecklist({

@@ -42,7 +42,10 @@ export function getDatabaseUrl() {
 }
 
 export function createDatabaseHandle() {
-  const client = postgres(getDatabaseUrl(), { max: 1 });
+  const client = postgres(getDatabaseUrl(), {
+    max: 1,
+    ...(process.env.APP_ENV === "e2e" ? { onnotice: () => undefined } : {}),
+  });
 
   return {
     db: drizzle(client),

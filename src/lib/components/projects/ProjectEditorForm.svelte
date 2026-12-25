@@ -78,6 +78,11 @@
     };
 
     interface Props {
+        choices: {
+            tags: { name: string; count: number }[];
+            events: { id: string; title: string }[];
+            selected: string[];
+        };
         mode: "create" | "edit";
         form: ProjectFormSubmissionState | undefined;
         project?: EditorProject | undefined;
@@ -86,6 +91,7 @@
 
     let {
         mode,
+        choices,
         form,
         project = undefined,
         uploadContext
@@ -740,6 +746,7 @@
     enctype="multipart/form-data"
     novalidate
     class="space-y-8"
+    aria-busy={isSubmitting}
     onsubmit={handleSubmit}
 >
     <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
@@ -1054,6 +1061,7 @@
                 <ProjectTagInput
                     id="tags"
                     name="tags"
+                    suggestions={choices.tags}
                     bind:value={tagsValue}
                     placeholder="SvelteKit / TypeScript / コミュニティ"
                     emptyStateLabel="タグを追加"
@@ -1368,6 +1376,32 @@
         </div>
     </section>
 
+    {#if choices.events.length}
+        <fieldset
+            class="rounded-2xl border border-gray-200 bg-white p-6"
+            aria-describedby={hasFieldErrors("eventIds") ? getFieldErrorId("eventIds") : undefined}
+        >
+            <legend class="font-bold">参加イベント（任意）</legend>
+            <input type="hidden" name="eventsEditable" value="1" />
+            <p class="mb-2 text-sm text-gray-600">
+                作品を掲載するイベントを選択してください。最大10件まで選べます。
+            </p>
+            {#each choices.events as item, index (item.id)}
+                <label class="flex gap-2 items-center py-2">
+                    <input
+                        id={index === 0 ? "eventIds" : undefined}
+                        type="checkbox"
+                        name="eventIds"
+                        value={item.id}
+                        checked={(form?.values?.eventIds ?? choices.selected).includes(item.id)}
+                    />
+                    {item.title}
+                </label>
+            {/each}
+            <ProjectFieldErrors id={getFieldErrorId("eventIds")} errors={getFieldErrors("eventIds")} />
+        </fieldset>
+    {/if}
+
     {#if form?.message && !hasFieldLevelErrors}
         <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {form.message}
@@ -1382,7 +1416,7 @@
                 disabled={isSubmitting || isPreparingScreenshots || pendingUploadCount > 0}
                 class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-3 text-sm font-bold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-70"
             >
-                {isSubmitting ? "保存中..." : "下書きを作成"}
+                {isSubmitting && submittedStatusIntent === "draft" ? "保存中…" : "下書きを作成"}
             </button>
             <button
                 type="submit"
@@ -1390,7 +1424,7 @@
                 disabled={isSubmitting || isPreparingScreenshots || pendingUploadCount > 0}
                 class="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70"
             >
-                {isSubmitting ? "保存中..." : "公開して作成"}
+                {isSubmitting && submittedStatusIntent === "published" ? "公開中…" : "公開して作成"}
             </button>
         {:else}
             <button
@@ -1399,7 +1433,7 @@
                 disabled={isSubmitting || isPreparingScreenshots || pendingUploadCount > 0}
                 class="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-70"
             >
-                {isSubmitting ? "保存中..." : keepButtonLabel}
+                {isSubmitting && submittedStatusIntent === "keep" ? "保存中…" : keepButtonLabel}
             </button>
 
             {#if initialProject.status !== "published"}
@@ -1409,7 +1443,7 @@
                     disabled={isSubmitting || isPreparingScreenshots || pendingUploadCount > 0}
                     class="inline-flex items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-5 py-3 text-sm font-bold text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                    公開する
+                    {isSubmitting && submittedStatusIntent === "published" ? "公開中…" : "公開する"}
                 </button>
             {/if}
 
@@ -1420,7 +1454,7 @@
                     disabled={isSubmitting || isPreparingScreenshots || pendingUploadCount > 0}
                     class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-3 text-sm font-bold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                    下書きに戻す
+                    {isSubmitting && submittedStatusIntent === "draft" ? "保存中…" : "下書きに戻す"}
                 </button>
             {/if}
 
@@ -1431,7 +1465,7 @@
                     disabled={isSubmitting || isPreparingScreenshots || pendingUploadCount > 0}
                     class="inline-flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-5 py-3 text-sm font-bold text-amber-700 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                    アーカイブする
+                    {isSubmitting && submittedStatusIntent === "archived" ? "保存中…" : "アーカイブする"}
                 </button>
             {/if}
         {/if}
