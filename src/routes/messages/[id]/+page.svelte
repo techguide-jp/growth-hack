@@ -43,6 +43,8 @@
   });
 </script>
 
+<svelte:head><title>会話 | Growth Hack</title></svelte:head>
+
 <div class="max-w-3xl mx-auto space-y-4">
   <a class="link" href="/messages">← 会話一覧へ</a>
   <h1 class="text-2xl font-bold">{data.thread.title}</h1>
@@ -60,7 +62,8 @@
       {@const mine = msg.senderUserId === data.me?.id}
       <article class="max-w-[86%] w-fit" class:ml-auto={mine}>
         <p class="muted mb-1">
-          <a class="link" href="/users/{msg.senderUserId}">{msg.name}</a> · {when(msg.createdAt)}
+          <a class="link" href="/users/{msg.senderUserId}">{msg.name}</a>
+          <span class="inline-block text-xs">{when(msg.createdAt)}</span>
         </p>
         <p
           class="rounded-xl whitespace-pre-wrap p-3 {mine

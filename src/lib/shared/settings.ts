@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// 認証を経由するとフラグメントが失われるため、表示する設定をクエリにも残す。
+export const NOTIFICATION_SETTINGS_PATH =
+  "/settings?section=notifications#notifications";
+
 export const FOCUS_MODE_VALUES = [
   "post",
   "support",

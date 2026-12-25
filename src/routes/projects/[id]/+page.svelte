@@ -108,6 +108,8 @@
     });
 </script>
 
+<svelte:head><title>{project.title} | Growth Hack</title></svelte:head>
+
 {#if showToast}
     <div
         class="fixed right-4 top-20 z-[60] w-[min(24rem,calc(100vw-2rem))]"

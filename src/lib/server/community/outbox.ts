@@ -7,6 +7,7 @@ import {
 } from "$lib/server/db/schema";
 import {
   NOTIFICATION_RULE_ID_VALUES,
+  NOTIFICATION_SETTINGS_PATH,
   type NotificationRuleId,
 } from "$lib/shared/settings";
 import { preferences } from "./notifications";
@@ -123,7 +124,7 @@ export async function deliver(
             href,
             "",
             "通知設定",
-            config.origin + "/settings",
+            config.origin + NOTIFICATION_SETTINGS_PATH,
           ].join("\n"),
         }),
       });
