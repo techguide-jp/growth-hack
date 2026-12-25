@@ -38,6 +38,7 @@ import {
   readConversation,
   listMessagesForConversation,
 } from "../repositories/conversations";
+import { projectPage } from "./project-page";
 import { activityStats, streak } from "./activity";
 import { announce, saveEvent, notices } from "./events";
 import {
@@ -54,6 +55,7 @@ import {
   supportPanel,
 } from "./support";
 import {
+  listNotifications,
   markNotification,
   unreadNotifications,
   preferences,
@@ -531,6 +533,53 @@ describe("運営・配信と継続記録", () => {
     expect(preferences(previous, "reaction")).toEqual(
       DEFAULT_NOTIFICATION_RULES.reaction,
     );
+  });
+  it("更新の通知を開く時点で同時刻の投稿も含めて対象ページを特定する", async () => {
+    const projectId = "history";
+    await project(projectId);
+    const update = (id: string) => ({
+      id,
+      projectId,
+      authorUserId: "owner",
+      title: id,
+      body: "更新内容",
+      publishedAt: new Date("2026-01-01T00:00:00Z"),
+    });
+    const id = "history-99";
+    await db.insert(schema.updates).values(update(id));
+    await createComment("other", {
+      targetType: "update",
+      targetId: id,
+      body: "返信",
+    });
+    await addReaction("member", "update", id, "like");
+    const { items } = await listNotifications("owner");
+    const links = items.filter((n) => n.href.endsWith("#update-" + id));
+    expect(links).toHaveLength(2);
+    const url = new URL(links[0].href, "https://example.test");
+    expect(links[1].href).toBe(links[0].href);
+    expect(url.pathname).toBe("/projects/history");
+    const open = () => projectPage(projectId, "owner", true, url.searchParams);
+    expect((await open()).page).toBe(1);
+    await db
+      .insert(schema.updates)
+      .values(Array.from({ length: 20 }, (_, i) => update("history-" + i)));
+    const next = await open();
+    expect(next.page).toBe(2);
+    expect(next.changes.map((row) => row.id)).toEqual([id]);
+    expect(
+      (await projectPage("legacy", "old", true, url.searchParams)).changes,
+    ).toEqual([]);
+    expect(
+      (
+        await projectPage(
+          projectId,
+          undefined,
+          false,
+          new URLSearchParams("tab=updates&page=1"),
+        )
+      ).changes,
+    ).toHaveLength(20);
   });
   it("通知設定を適用し、メール再試行時も同じ送信キーを使う", async () => {
     await db.insert(schema.notificationSettings).values({

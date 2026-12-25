@@ -83,7 +83,8 @@ export async function notifyInteraction(
     const [row] = await tx.select().from(updates).where(eq(updates.id, id));
     if (!row) return;
     recipient ??= row.authorUserId;
-    href = "/projects/" + row.projectId + "?tab=updates#update-" + id;
+    const encoded = encodeURIComponent(id);
+    href = `/projects/${encodeURIComponent(row.projectId)}?tab=updates&updateId=${encoded}#update-${encoded}`;
   } else if (target === "project") {
     const [row] = await tx
       .select({ owner: projects.ownerUserId })

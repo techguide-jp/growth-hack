@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "$lib/server/db";
 import {
@@ -159,6 +159,30 @@ export function publishUpdate(
     return update;
   });
 }
+const updatePageSize = 20;
+const updateOrder = [desc(updates.publishedAt), asc(updates.id)];
+
+// 通知から開く時点の並び順でページを求める。公開日時が同じ場合も一覧と同じ順序にする。
+export async function pageForUpdate(projectId: string, updateId: string) {
+  const db = getDb();
+  const ranked = db
+    .select({
+      id: updates.id,
+      position:
+        sql<number>`row_number() over (order by ${sql.join(updateOrder, sql`, `)})`
+          .mapWith(Number)
+          .as("position"),
+    })
+    .from(updates)
+    .where(eq(updates.projectId, projectId))
+    .as("ranked");
+  const [target] = await db
+    .select({ position: ranked.position })
+    .from(ranked)
+    .where(eq(ranked.id, updateId));
+  return target ? Math.ceil(target.position / updatePageSize) : 1;
+}
+
 export function projectUpdates(projectId: string, page = 1) {
   return getDb()
     .select({
@@ -172,7 +196,7 @@ export function projectUpdates(projectId: string, page = 1) {
     .from(updates)
     .innerJoin(users, eq(users.id, updates.authorUserId))
     .where(eq(updates.projectId, projectId))
-    .orderBy(desc(updates.publishedAt), updates.id)
-    .limit(20)
-    .offset((page - 1) * 20);
+    .orderBy(...updateOrder)
+    .limit(updatePageSize)
+    .offset((page - 1) * updatePageSize);
 }

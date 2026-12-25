@@ -10,7 +10,7 @@ import { followStats, projectReviews } from "./social";
 import { supportPanel } from "./support";
 import { activityStats } from "./activity";
 import { collaboration } from "./collaboration";
-import { projectUpdates, roadmap } from "./roadmap";
+import { pageForUpdate, projectUpdates, roadmap } from "./roadmap";
 import { pageNumber } from "./api";
 
 async function updateViews(projectId: string, page: number, userId?: string) {
@@ -53,7 +53,10 @@ export async function projectPage(
 ) {
   const db = getDb(),
     requested = params.get("tab") ?? "",
-    page = pageNumber(params);
+    updateId = requested === "updates" ? params.get("updateId") : null;
+  const page = updateId
+    ? await pageForUpdate(projectId, updateId)
+    : pageNumber(params);
   const tab = [
     "comments",
     "updates",
