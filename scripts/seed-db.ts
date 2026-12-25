@@ -92,7 +92,7 @@ async function seedDb() {
         .values([
           {
             id: "ev1",
-            title: "Growth Hach Spring Hackathon",
+            title: "Growth Hack Spring Hackathon",
             description:
               "春開催の継続開発ハッカソン。進捗共有と相談投稿を中心にしたイベントです。",
             startAt: new Date(now - 1000 * 60 * 60 * 24 * 3),
@@ -127,7 +127,7 @@ async function seedDb() {
           {
             id: "p1",
             ownerUserId: "u1",
-            title: "Growth Hach Platform",
+            title: "Growth Hack Platform",
             summary: "ハッカソン作品の継続開発を支援するプラットフォーム",
             problemStatement:
               "ハッカソンで生まれた作品は、発表後に更新の場や助けを求める場がなく、継続開発が止まりがちです。作品の進捗・相談・応援を一か所に集め、続けやすくしたいです。",
@@ -146,9 +146,9 @@ async function seedDb() {
               "一覧カードの情報量が多すぎないか、協力したくなる訴求順になっているかを見てほしいです。",
             description:
               "イベント起点で作品の継続開発を支えるコミュニティ基盤。投稿、相談、支援、会話を一か所に集約します。",
-            publicUrl: "https://example.com/growth-hach",
+            publicUrl: "https://example.com/growth-hack",
             repoUrl: "https://github.com/techguide-jp/growth-hack",
-            demoUrl: "https://demo.example.com/growth-hach",
+            demoUrl: "https://demo.example.com/growth-hack",
             status: "published",
             firstPublishedAt: new Date(now - 1000 * 60 * 60 * 24 * 12),
             createdAt: new Date(now - 1000 * 60 * 60 * 24 * 12),
@@ -397,7 +397,7 @@ async function seedDb() {
             id: "sl1",
             projectId: "p1",
             kind: "buymeacoffee",
-            url: "https://buymeacoffee.com/growthhach",
+            url: "https://buymeacoffee.com/growthhack",
             createdAt: new Date(now - 1000 * 60 * 60 * 24),
           },
         ])

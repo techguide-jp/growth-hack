@@ -34,6 +34,15 @@ test("ログイン後に主要ページを閲覧できる", async ({ page }) => 
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(200);
     await expect(page.locator("main h1").first(), path).toBeVisible();
+    await expect(
+      page
+        .locator("header")
+        .getByRole("link", { name: "Growth Hack", exact: true }),
+    ).toBeVisible();
+    await expect(page.locator("footer")).toContainText("Growth Hack");
+    if (path === "/" || path === "/projects") {
+      await expect(page).toHaveTitle(/Growth Hack$/);
+    }
   }
 });
 
@@ -53,7 +62,7 @@ test("タグのキーボード・マウス操作、関連イベント保持、�
   await login(page, "u1");
   await visit(page, "/projects/p1/edit");
   await expect(
-    page.getByRole("checkbox", { name: /Growth Hach Spring/ }),
+    page.getByRole("checkbox", { name: /Growth Hack Spring/ }),
   ).toBeChecked();
   const input = page.locator("#tags");
   await input.fill("vs");
@@ -66,12 +75,12 @@ test("タグのキーボード・マウス操作、関連イベント保持、�
   await page.getByRole("button", { name: "公開状態のまま保存" }).click();
   await expect(page).toHaveURL(/\/projects\/p1(\?|$)/);
   await expect(
-    page.getByRole("link", { name: /Growth Hach Spring/ }),
+    page.getByRole("link", { name: /Growth Hack Spring/ }),
   ).toBeVisible();
   await page.getByRole("link", { name: "#SvelteKit", exact: true }).click();
   await expect(page).toHaveURL(/tag=SvelteKit/);
   await expect(
-    page.getByRole("link", { name: "Growth Hach Platform", exact: true }),
+    page.getByRole("link", { name: "Growth Hack Platform", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "AI Code Assistant", exact: true }),
@@ -267,7 +276,7 @@ test("下書きの作成から公開、公開取り下げと再公開までを�
     .locator("#feedbackRequest")
     .fill("一覧で投稿先が迷わず選べるか教えてください。");
   await page.locator("#publicUrl").fill("https://example.test/");
-  await page.getByRole("checkbox", { name: /Growth Hach Spring/ }).check();
+  await page.getByRole("checkbox", { name: /Growth Hack Spring/ }).check();
   await page.getByRole("button", { name: "下書きを作成" }).click();
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}/);
   const path = new URL(page.url()).pathname;
@@ -486,13 +495,13 @@ test("スマホのメニューとキーボードで作品を絞り込み、条�
     page.getByRole("link", { name: "AI Code Assistant", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Growth Hach Platform", exact: true }),
+    page.getByRole("link", { name: "Growth Hack Platform", exact: true }),
   ).toHaveCount(0);
   const filters = page.locator("details").first();
   if (!(await filters.evaluate((node) => node.hasAttribute("open"))))
     await filters.locator("summary").click();
   await page.getByRole("link", { name: "条件をクリア" }).click();
   await expect(
-    page.getByRole("link", { name: "Growth Hach Platform", exact: true }),
+    page.getByRole("link", { name: "Growth Hack Platform", exact: true }),
   ).toBeVisible();
 });

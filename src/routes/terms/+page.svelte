@@ -1,8 +1,8 @@
-<svelte:head><title>利用規約 | Growth Hach</title></svelte:head>
+<svelte:head><title>利用規約 | Growth Hack</title></svelte:head>
 <article class="panel max-w-3xl mx-auto space-y-6 leading-7">
   <h1 class="text-2xl font-bold">利用規約</h1>
   <p>
-    Growth Hach は作品の公開、共同開発、相談や応援のためのサービスです。利用前に本規約と<a
+    Growth Hack は作品の公開、共同開発、相談や応援のためのサービスです。利用前に本規約と<a
       class="link"
       href="/privacy">プライバシーポリシー</a
     >をご確認ください。
@@ -22,7 +22,7 @@
   <section>
     <h2 class="section-title">外部サービスでの支援</h2>
     <p>
-      Growth Hach
+      Growth Hack
       は支援の記録と受領確認を扱います。決済や返金は外部サービスで行ってください。外部リンクの行き先と受取人を確認し、支払い済みの金額だけを記録してください。記録を取り消しても、外部での支払いは取り消されません。受領確定後は支援者名・金額・メッセージが公開されます。
     </p>
   </section>

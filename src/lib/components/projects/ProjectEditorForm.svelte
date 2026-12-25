@@ -780,7 +780,7 @@
                         "title",
                         "w-full rounded-lg border px-4 py-2",
                     )}
-                    placeholder="例: Growth Hach"
+                    placeholder="例: Growth Hack"
                 />
                 <ProjectFieldErrors
                     id={getFieldErrorId("title")}

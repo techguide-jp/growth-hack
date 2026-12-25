@@ -24,7 +24,7 @@
   >
     <h1 class="text-3xl md:text-5xl font-extrabold mb-4">継続開発を、もっと楽しく。</h1>
     <p class="text-lg md:text-xl opacity-90 mb-8 max-w-2xl mx-auto">
-      Growth Hachは、ハッカソン作品の開発をみんなで応援しあうコミュニティです。
+      Growth Hackは、ハッカソン作品の開発をみんなで応援しあうコミュニティです。
       <br />進捗を投稿して、仲間を見つけよう。
     </p>
     <div class="flex flex-col sm:flex-row justify-center gap-4">

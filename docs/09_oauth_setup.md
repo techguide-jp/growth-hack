@@ -1,6 +1,6 @@
 # OAuth 設定手順（Google / GitHub）
 
-最終確認日: 2026-03-07
+最終更新日: 2026-12-25
 
 ## 1. このリポジトリの前提
 
@@ -10,11 +10,7 @@
 - `basePath`: `/api/auth`
 - ローカル開発時の認証用 URL: `http://localhost:4180`
 
-実装根拠:
-
-- [src/lib/auth.ts](/Users/yuta/works/TG/growth-hach/src/lib/auth.ts)
-- [scripts/dev.mjs](/Users/yuta/works/TG/growth-hach/scripts/dev.mjs)
-- [.env.example](/Users/yuta/works/TG/growth-hach/.env.example)
+参照先は [認証設定](../src/lib/auth.ts)、[ローカル起動](../scripts/dev.mjs)、[環境変数の例](../.env.example) です。
 
 そのため、OAuth プロバイダ側に登録する callback URL は以下になります。
 
@@ -32,13 +28,17 @@
 
 ### 2.2 本番
 
-- Google: `https://<本番ドメイン>/api/auth/callback/google`
-- GitHub: `https://<本番ドメイン>/api/auth/callback/github`
+- Google `https://growth-hack.techguide.jp/api/auth/callback/google`
+- GitHub `https://growth-hack.techguide.jp/api/auth/callback/github`
 
-例:
+### 2.3 公開URLの切り替え手順
 
-- `https://growth-hach.example.com/api/auth/callback/google`
-- `https://growth-hach.example.com/api/auth/callback/github`
+既存のVercelプロジェクトとDBを維持し、画面名と通知メールの表記を Growth Hack に統一する。切り替え後は新しいドメインで再ログインが必要になる。
+
+1. Vercelに新しいドメインを追加し、DNSとTLS、公開ページを確認する。従来のドメインは切り戻せるよう残す。
+2. Googleの承認済みリダイレクトURIに新しいURLを追加する。GitHubのコールバック変更と本番の `BETTER_AUTH_URL` の更新を合わせて行う。
+3. 新しいURLでGoogleとGitHubのログイン、管理画面、通知メールのリンクを確認する。確認後、従来のURLから同じパス・クエリを引き継いで転送する。
+4. 認証に問題があれば、転送を解除してGitHubのコールバックと `BETTER_AUTH_URL` を従来のURLに戻し、再配備する。
 
 ## 3. 環境変数
 
@@ -170,7 +170,7 @@ openssl rand -base64 32
 
 入力項目:
 
-- `Application name`: 例 `Growth Hach Local`
+- `Application name`: 例 `Growth Hack Local`
 - `Homepage URL`: アプリの URL
 - `Application description`: 任意
 - `Authorization callback URL`: callback URL
@@ -201,8 +201,8 @@ GitHub OAuth App は callback URL を複数持てません。
 
 例:
 
-- `Growth Hach Local`
-- `Growth Hach Production`
+- `Growth Hack Local`
+- `Growth Hack Production`
 
 これを分けないと、ローカル開発と本番運用を同じ App で両立しづらくなります。
 

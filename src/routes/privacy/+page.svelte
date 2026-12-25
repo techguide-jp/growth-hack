@@ -1,7 +1,7 @@
-<svelte:head><title>プライバシーポリシー | Growth Hach</title></svelte:head>
+<svelte:head><title>プライバシーポリシー | Growth Hack</title></svelte:head>
 <article class="panel max-w-3xl mx-auto space-y-6 leading-7">
   <h1 class="text-2xl font-bold">プライバシーポリシー</h1>
-  <p>Growth Hach で取得する情報とその利用目的、公開範囲について説明します。</p>
+  <p>Growth Hack で取得する情報とその利用目的、公開範囲について説明します。</p>
   <section>
     <h2 class="section-title">取得する情報と目的</h2>
     <ul class="list-disc pl-5 space-y-2">
