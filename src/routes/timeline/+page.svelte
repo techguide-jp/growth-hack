@@ -1,5 +1,6 @@
 <script lang="ts">
   import TimelineComposer from "$lib/components/timeline/TimelineComposer.svelte";
+  import EventSchedule from "$lib/components/events/EventSchedule.svelte";
   import TimelinePostCard from "$lib/components/timeline/TimelinePostCard.svelte";
   import type { PageProps } from "./$types";
 
@@ -98,12 +99,6 @@
     {#if data.next}<a href={data.next} class="secondary">以前の投稿を見る</a>{/if}
   </div>
   <aside class="hidden lg:block w-72">
-    <div class="panel space-y-3">
-      <h2 class="section-title">イベント</h2>
-      {#each data.events.slice(0, 5) as event}
-        <a class="link block" href="/events/{event.id}">{event.title}</a>
-      {:else}<p class="muted">公開中のイベントはありません。</p>{/each}
-      <a href="/events" class="muted block hover:underline">イベント一覧へ</a>
-    </div>
+    <EventSchedule schedule={data.schedule} limit={5} />
   </aside>
 </div>

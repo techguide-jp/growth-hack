@@ -2,6 +2,7 @@
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
   import ActivityGraph from "$lib/components/shared/ActivityGraph.svelte";
+  import EventSchedule from "$lib/components/events/EventSchedule.svelte";
   import SupportActions from "$lib/components/projects/SupportActions.svelte";
   import ProjectCard from "$lib/components/projects/ProjectCard.svelte";
   import { focusOrder } from "$lib/shared/focus";
@@ -80,12 +81,7 @@
           {:else}<a class="link" href="/#openings">仲間募集中の作品を探す</a>{/each}
         </section>
       {:else}
-        <section class="panel">
-          <h2 class="section-title">イベント</h2>
-          {#each data.events.slice(0, 4) as item}<a class="link block py-2" href="/events/{item.id}"
-              >{item.title}</a
-            >{:else}<p class="muted">公開中のイベントはありません。</p>{/each}
-        </section>
+        <EventSchedule schedule={data.schedule} limit={4} />
       {/if}
     {/each}
   </div>
