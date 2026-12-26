@@ -79,6 +79,42 @@ it("主催と共同主催を開始順に並べ、キャッシュ中も開始し�
   expect(api).toHaveBeenCalledTimes(2);
 });
 
+it("TicketCraftの画像だけを使い、未設定や不正な画像URLで予定を除外しない", async () => {
+  const local = "https://ticketcraft.jp/images/event.webp";
+  const uploaded =
+    "https://example.public.blob.vercel-storage.com/event-hero-images/joint/banner.webp";
+  const images = [
+    local,
+    uploaded,
+    null,
+    undefined,
+    42,
+    "broken",
+    "https://ticketcraft.jp.example.com/images/event.webp",
+    "https://ticketcraft.jp/api/events",
+    "https://example.public.blob.vercel-storage.com/participant-photos/1.webp",
+    "http://ticketcraft.jp/images/event.webp",
+    "https://user:pass@ticketcraft.jp/images/event.webp",
+  ];
+  vi.stubGlobal("fetch", async () =>
+    Response.json({
+      events: images.map((heroImageUrl, i) => ({
+        ...hosted,
+        id: `event-${i}`,
+        heroImageUrl,
+      })),
+    }),
+  );
+  const { loadEventSchedule } = await import("./event-schedule");
+  const { schedule } = await loadEventSchedule();
+  expect(schedule.unavailable).toBe(false);
+  expect(
+    schedule.items.flatMap((item) =>
+      "heroImageUrl" in item ? [item.heroImageUrl] : [],
+    ),
+  ).toEqual([local, uploaded, ...Array(images.length - 2).fill(null)]);
+});
+
 it("不正データや公開対象外の回を除いて正常な予定を残す", async () => {
   vi.stubGlobal("fetch", async () =>
     Response.json({
