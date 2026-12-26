@@ -3,15 +3,18 @@
   import { afterNavigate, goto, invalidateAll } from "$app/navigation";
   import { page } from "$app/state";
   import { authClient } from "$lib/auth-client";
+  import favicon from "$lib/assets/favicon.svg";
+  import UserAvatar from "$lib/components/shared/UserAvatar.svelte";
   import type { LayoutProps } from "./$types";
   import { clearSessionState, setSessionState } from "$lib/stores/session";
   import {
     Calendar,
     Home,
-    LayoutDashboard,
+    Box,
+    List,
+    LogIn,
     Menu,
     MessageSquare,
-    Rocket,
     Settings,
     User,
     Bell,
@@ -58,14 +61,14 @@
 
   const navItems = [
     { label: "ホーム", href: "/", icon: Home },
-    { label: "タイムライン", href: "/timeline", icon: Rocket },
-    { label: "プロジェクト", href: "/projects", icon: LayoutDashboard },
+    { label: "タイムライン", href: "/timeline", icon: List },
+    { label: "プロジェクト", href: "/projects", icon: Box },
     { label: "イベント", href: "/events", icon: Calendar },
   ];
 
   const shortcuts = $derived([
     { label: "ホーム", href: "/", icon: Home },
-    { label: "作品", href: "/projects", icon: LayoutDashboard },
+    { label: "作品", href: "/projects", icon: Box },
     { label: "投稿", href: "/#post", icon: SquarePen },
     { label: "メッセージ", href: "/messages", icon: MessageSquare, count: data.unreadMessages },
     { label: "通知", href: "/notifications", icon: Bell, count: data.unreadNotifications },
@@ -110,6 +113,7 @@
 
 <svelte:head>
   <title>Growth Hack</title>
+  <link rel="icon" type="image/svg+xml" href={favicon} />
   <meta
     name="description"
     content="ハッカソンで生まれた作品の継続開発を後押しするコミュニティサービス。進捗の可視化、助け合い、応援でプロジェクトを育てます。"
@@ -127,28 +131,29 @@
 <div class="min-h-screen flex flex-col" class:has-shortcuts={!!activeUserId}>
   <!-- Navbar -->
   <header class="bg-white border-b border-gray-200 sticky top-0 z-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto px-3 min-[360px]:px-4 sm:px-6 lg:px-8">
       <div class="flex justify-between h-16 whitespace-nowrap">
         <!-- Logo & Desktop Nav -->
         <div class="flex">
           <div class="flex-shrink-0 flex items-center">
             <a
               href="/"
-              class="text-xl sm:text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600"
+              class="inline-flex items-center gap-2 text-xl sm:text-2xl font-extrabold tracking-tight text-[#1354c4]"
             >
+              <img src={favicon} alt="" class="size-7 sm:size-8 {user && !activeUserId ? 'max-sm:hidden' : ''}" />
               Growth Hack
             </a>
           </div>
-          <nav aria-label="メイン" class="hidden xl:ml-8 xl:flex xl:gap-6">
+          <nav aria-label="メイン" class="hidden xl:ml-6 xl:flex xl:gap-4">
             {#each navItems as item}
               <a
                 href={item.href}
                 aria-current={current(item.href) ? "page" : undefined}
-                class="inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium {current(item.href)
-                  ? 'border-indigo-500 text-gray-900'
-                  : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'}"
+                class="inline-flex items-center px-1 pt-1 border-b-2 text-sm font-semibold {current(item.href)
+                  ? 'border-blue-600 text-blue-700'
+                  : 'border-transparent text-gray-700 hover:border-gray-300 hover:text-blue-700'}"
               >
-                <item.icon class="w-4 h-4 mr-2" />
+                <item.icon size={19} class="mr-1.5" aria-hidden="true" />
                 {item.label}
               </a>
             {/each}
@@ -161,35 +166,33 @@
             <a
               href="/messages"
               aria-label="メッセージ 未読{data.unreadMessages}件"
-              class="size-11 items-center justify-center rounded-lg text-gray-600 hover:bg-indigo-50 hover:text-indigo-700 {activeUserId ? 'hidden md:flex' : 'flex'}"
+              aria-current={current("/messages") ? "page" : undefined}
+              class="nav-action {activeUserId ? 'hidden md:flex' : 'flex'}"
             >
-              <span class="relative"><MessageSquare size={22} />{@render badge(data.unreadMessages)}</span>
+              <span class="relative"><MessageSquare size={20} aria-hidden="true" />{@render badge(data.unreadMessages)}</span>
+              メッセージ
             </a>
             <a
               href="/notifications"
               onclick={() => (isMenuOpen = false)}
               aria-label="通知 未読{data.unreadNotifications}件"
-              class="flex size-11 items-center justify-center rounded-lg text-gray-600 hover:bg-indigo-50 hover:text-indigo-700"
+              aria-current={current("/notifications") ? "page" : undefined}
+              class="nav-action flex"
             >
-              <span class="relative"><Bell size={22} />{@render badge(data.unreadNotifications)}</span>
+              <span class="relative"><Bell size={20} aria-hidden="true" />{@render badge(data.unreadNotifications)}</span>
+              通知
             </a>
-            <a href="/settings" aria-label="設定" class="hidden xl:block p-2 text-gray-600 hover:text-indigo-700"
-              ><Settings size={22} /></a
+            <a href="/settings" aria-current={current("/settings") ? "page" : undefined} class="nav-action hidden xl:flex"
+              ><Settings size={20} aria-hidden="true" />設定</a
             >
             {#if user.role === "admin"}<a href="/admin" class="link hidden xl:block text-sm">運営</a>{/if}
-          {/if}
-          <div class="ml-1 relative hidden xl:flex items-center gap-2">
-            {#if user}
+            <div class="ml-1 relative hidden xl:flex items-center gap-2">
               <a
                 href="/dashboard"
                 aria-label="ダッシュボード"
                 class="flex items-center gap-2 hover:bg-gray-50 p-1 rounded-full pr-3 transition"
               >
-                <img
-                  class="h-8 w-8 rounded-full border border-gray-200"
-                  src={user.avatarUrl || "/avatar.svg"}
-                  alt=""
-                />
+                <UserAvatar userId={user.id} name={user.name} src={user.avatarUrl} size={32} />
                 <span class="max-w-24 truncate text-sm font-medium text-gray-700">{user.name}</span>
               </a>
               <button
@@ -200,22 +203,23 @@
               >
                 {isSigningOut ? "ログアウト中…" : "ログアウト"}
               </button>
-            {:else}
-              <a href="/login" class="text-sm font-medium text-indigo-600 hover:text-indigo-500"
-                >ログイン</a
-              >
-            {/if}
-          </div>
+            </div>
+          {:else}
+            <a href="/login" class="nav-action flex"
+              ><LogIn size={19} aria-hidden="true" />ログイン</a
+            >
+          {/if}
           <button
             bind:this={menuButton}
             type="button"
-            class="inline-flex xl:hidden size-11 items-center justify-center rounded-md text-gray-700 hover:bg-gray-100"
+            class="nav-action flex xl:hidden"
             aria-label="メニュー"
             aria-expanded={isMenuOpen}
             aria-controls={isMenuOpen ? "mobile-menu" : undefined}
             onclick={() => (isMenuOpen = !isMenuOpen)}
           >
-            {#if isMenuOpen}<X size={24} />{:else}<Menu size={24} />{/if}
+            {#if isMenuOpen}<X size={21} aria-hidden="true" />{:else}<Menu size={21} aria-hidden="true" />{/if}
+            メニュー
           </button>
         </div>
       </div>
@@ -228,13 +232,14 @@
           {#each navItems as item}
             <a
               href={item.href}
+              aria-current={current(item.href) ? "page" : undefined}
               class="block pl-3 pr-4 py-2 border-l-4 text-base font-medium {current(item.href)
-                ? 'bg-indigo-50 border-indigo-500 text-indigo-700'
-                : 'border-transparent text-gray-500 hover:bg-gray-50 hover:border-gray-300 hover:text-gray-700'}"
+                ? 'bg-blue-50 border-blue-600 text-blue-700'
+                : 'border-transparent text-gray-700 hover:bg-gray-50 hover:border-gray-300 hover:text-blue-700'}"
               onclick={() => (isMenuOpen = false)}
             >
-              <div class="flex items-center">
-                <item.icon class="w-5 h-5 mr-3" />
+              <div class="flex min-h-7 items-center">
+                <item.icon class="w-5 h-5 mr-3" aria-hidden="true" />
                 {item.label}
               </div>
             </a>
@@ -270,13 +275,6 @@
                 {isSigningOut ? "ログアウト中…" : "ログアウト"}
               </button>
             </div>
-          {:else}
-            <a
-              href="/login"
-              class="block px-3 py-2 border-l-4 border-transparent text-base font-medium text-indigo-600 hover:bg-gray-50 hover:border-gray-300 hover:text-indigo-700"
-            >
-              ログイン
-            </a>
           {/if}
         </div>
       </nav>
@@ -306,11 +304,11 @@
           href={item.href}
           aria-current={current(item.href) ? "page" : undefined}
           aria-label={item.count === undefined ? item.label : item.label + " 未読" + item.count + "件"}
-          class="flex h-16 flex-col items-center justify-center gap-1 text-[10px] min-[360px]:text-xs font-semibold text-gray-600 aria-[current=page]:bg-indigo-50 aria-[current=page]:text-indigo-700"
+          class="flex h-16 flex-col items-center justify-center gap-1 text-[10px] min-[360px]:text-xs font-semibold text-gray-600 aria-[current=page]:bg-blue-50 aria-[current=page]:text-blue-700"
           onclick={() => (isMenuOpen = false)}
         >
           <span class="relative">
-            <item.icon size={22} />
+            <item.icon size={22} aria-hidden="true" />
             {@render badge(item.count ?? 0)}
           </span>
           {item.label}
@@ -319,3 +317,39 @@
     </nav>
   {/if}
 </div>
+
+<style>
+  .nav-action {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0.25rem;
+    border-radius: 0.5rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    color: #344054;
+    font-weight: 600;
+    font-size: 0.6875rem;
+  }
+
+  .nav-action:hover,
+  .nav-action[aria-current="page"],
+  .nav-action[aria-expanded="true"] {
+    background: #eff5ff;
+    color: #163f99;
+  }
+
+  @media (min-width: 48rem) {
+    .nav-action {
+      flex-direction: row;
+      gap: 0.5rem;
+      padding-inline: 0.5rem;
+      font-size: 0.875rem;
+    }
+
+    .nav-action > span:has(.absolute) {
+      margin-right: 0.25rem;
+    }
+  }
+</style>

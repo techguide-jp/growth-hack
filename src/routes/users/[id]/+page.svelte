@@ -8,13 +8,14 @@
   import ActivityGraph from "$lib/components/shared/ActivityGraph.svelte";
   import ApiForm from "$lib/components/shared/ApiForm.svelte";
   import Follow from "$lib/components/shared/Follow.svelte";
+  import UserAvatar from "$lib/components/shared/UserAvatar.svelte";
   let own = $derived(data.me?.id === data.profile.id);
 </script>
 
 <div class="grid gap-6 lg:grid-cols-3 items-start">
   <aside class="space-y-5 min-w-0">
     <section class="panel space-y-4">
-      <img src={data.profile.avatarUrl || "/avatar.svg"} alt="" class="w-16 h-16 rounded-full" />
+      <UserAvatar userId={data.profile.id} name={data.profile.name} src={data.profile.avatarUrl} size={64} />
       <h1 class="text-2xl font-bold">{data.profile.name}</h1>
       {#if data.profile.email}<p class="muted">{data.profile.email}（本人のみ）</p>{/if}
       {#if data.profile.bio}<p class="whitespace-pre-wrap">{data.profile.bio}</p>{/if}

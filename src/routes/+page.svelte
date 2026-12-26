@@ -7,17 +7,12 @@
   import TimelinePostCard from "$lib/components/timeline/TimelinePostCard.svelte";
   import TimelineComposer from "$lib/components/timeline/TimelineComposer.svelte";
   import type { PageProps } from "./$types";
-  import { Rocket, Search, SlidersHorizontal, ArrowRight, Activity, Megaphone, ChevronDown } from "lucide-svelte";
+  import CommunityHero from "$lib/components/CommunityHero.svelte";
+  import { SlidersHorizontal, ArrowRight, Activity, Megaphone, ChevronDown } from "lucide-svelte";
   let { data }: PageProps = $props();
   let focus = $derived(focusOrder(data.preferences));
   let member = $derived(data.me && data.isOnboarded);
   const links = { post: "/timeline", support: "/projects", collab: "#openings", event: "/events" };
-  const labels = {
-    post: "進捗を投稿する",
-    support: "作品を応援する",
-    collab: "仲間を探す",
-    event: "イベントに参加する",
-  };
 </script>
 
 <div class="space-y-6">
@@ -29,32 +24,7 @@
       </a>
     </div>
   {:else}
-    <section
-      class="text-center py-7 sm:py-9 px-4 bg-gradient-to-r from-indigo-700 to-purple-700 rounded-2xl text-white"
-    >
-      <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight mb-3">
-        <span class="inline-block">継続開発を、</span><span class="inline-block">もっと楽しく。</span>
-      </h1>
-      <p class="text-base md:text-lg mb-5">
-        <span class="inline-block">ハッカソンで生まれた作品を、</span><span class="inline-block">仲間と一緒に育てよう。</span>
-      </p>
-      <div class="flex flex-col sm:flex-row justify-center gap-3">
-        <a
-          href={links[focus[0]]}
-          class="inline-flex items-center justify-center px-6 py-3 bg-white text-indigo-700 rounded-full font-bold hover:bg-gray-100"
-        >
-          <Rocket class="w-5 h-5 mr-2" />
-          {labels[focus[0]]}
-        </a>
-        <a
-          href="/projects"
-          class="inline-flex items-center justify-center px-6 py-3 text-white border border-white/70 rounded-full font-bold hover:bg-white/10"
-        >
-          <Search class="w-5 h-5 mr-2" />
-          作品を探す
-        </a>
-      </div>
-    </section>
+    <CommunityHero mode={focus[0]} href={links[focus[0]]} />
   {/if}
   <div class="grid gap-6 lg:grid-cols-3 items-start">
     <div class="space-y-6 min-w-0 lg:col-span-2">

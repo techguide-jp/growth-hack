@@ -1,16 +1,12 @@
 <script lang="ts">
-    import { goto, invalidate } from "$app/navigation";
+    import { invalidate } from "$app/navigation";
     import { page } from "$app/state";
-    import { sessionUser } from "$lib/stores/session";
-    import type { ReactionKind, ReactionTargetType } from "$lib/shared/domain";
+    import { Check, LoaderCircle } from "lucide-svelte";
+    import { REACTION_KIND_VALUES, type ReactionKind, type ReactionTargetType } from "$lib/shared/domain";
     import {
         createEmptyTimelineReactionSummary,
         type TimelineReactionSummary,
     } from "$lib/shared/timeline";
-    import { Heart, Lightbulb, Flame, LifeBuoy, Hand } from "lucide-svelte";
-    import clsx from "clsx";
-    import { animate, type DOMKeyframesDefinition } from "motion";
-    import { tick } from "svelte";
 
     interface Props {
         targetId: string;
@@ -23,427 +19,213 @@
         targetId,
         targetType,
         reactions = createEmptyTimelineReactionSummary(),
-        invalidateKey = null
+        invalidateKey = null,
     }: Props = $props();
 
-    type ReactionDelta = -1 | 1;
-    type ReactionDisplay = (typeof REACTION_CONFIG)[number] & {
-        count: number;
-        reactedByMe: boolean;
-    };
+    const options = {
+        clap: { label: "拍手", color: "#b56604" },
+        like: { label: "いいね", color: "#d73051" },
+        idea: { label: "なるほど", color: "#a66a00" },
+        fire: { label: "アツい", color: "#d94712" },
+        help: { label: "助ける", color: "#007d78" },
+    } satisfies Record<ReactionKind, { label: string; color: string }>;
 
-    let currentReactions = $state((() => cloneReactionSummary(reactions))());
+    let current = $derived(reactions);
+    let loginHref = $derived(`/login?next=${encodeURIComponent(page.url.pathname + page.url.search)}`);
+    let pending = $state<ReactionKind | null>(null);
     let errorMessage = $state("");
-    let isSubmitting = $state(false);
-    let lastPropReactionSignature = $state("");
+    let announcement = $state("");
 
-    const REACTION_CONFIG = [
-        {
-            kind: "clap",
-            icon: Hand,
-            label: "拍手",
-            accent: "234 179 8",
-            accentSoft: "254 252 232",
-        },
-        {
-            kind: "like",
-            icon: Heart,
-            label: "いいね",
-            accent: "236 72 153",
-            accentSoft: "253 242 248",
-        },
-        {
-            kind: "idea",
-            icon: Lightbulb,
-            label: "なるほど",
-            accent: "250 204 21",
-            accentSoft: "254 249 195",
-        },
-        {
-            kind: "fire",
-            icon: Flame,
-            label: "アツい",
-            accent: "239 68 68",
-            accentSoft: "254 242 242",
-        },
-        {
-            kind: "help",
-            icon: LifeBuoy,
-            label: "助ける",
-            accent: "59 130 246",
-            accentSoft: "239 246 255",
-        },
-    ] as const;
-
-    function cloneReactionSummary(value: TimelineReactionSummary[]) {
-        return value.map((reaction) => ({ ...reaction }));
-    }
-
-    function getReactionSignature(value: TimelineReactionSummary[]) {
-        return value
-            .map(
-                (item) =>
-                    `${item.kind}:${item.count}:${item.reactedByMe ? "1" : "0"}`,
-            )
-            .join("|");
-    }
-
-    function toggleReactionPreview(kind: ReactionKind) {
-        currentReactions = currentReactions.map((reaction) => {
-            if (reaction.kind !== kind) {
-                return { ...reaction };
-            }
-
-            const nextReactedByMe = !reaction.reactedByMe;
-
-            return {
-                ...reaction,
-                reactedByMe: nextReactedByMe,
-                count: Math.max(0, reaction.count + (nextReactedByMe ? 1 : -1)),
-            };
-        });
-    }
-
-    function cancelReactionAnimations(button: HTMLButtonElement) {
-        const animationTargets = [
-            button.querySelector<HTMLElement>("[data-reaction-glow]"),
-            button.querySelector<HTMLElement>("[data-reaction-icon]"),
-            button.querySelector<HTMLElement>("[data-reaction-count]"),
-            button.querySelector<HTMLElement>("[data-reaction-feedback]"),
-        ].filter((element): element is HTMLElement => Boolean(element));
-
-        for (const target of animationTargets) {
-            for (const animation of target.getAnimations()) {
-                animation.cancel();
-            }
-        }
-    }
-
-    function animateDomElement(
-        target: Element,
-        keyframes: DOMKeyframesDefinition,
-        options: {
-            duration: number;
-            ease: "ease-out";
-        },
-    ) {
-        return (animate as unknown as typeof animate & ((...args: any[]) => unknown))(
-            target,
-            keyframes,
-            options,
-        );
-    }
-
-    function playReactionAnimation(
-        button: HTMLButtonElement,
-        delta: ReactionDelta,
-        nextReactedByMe: boolean,
-    ) {
-        const glow = button.querySelector<HTMLElement>("[data-reaction-glow]");
-        const icon = button.querySelector<HTMLElement>("[data-reaction-icon]");
-        const count = button.querySelector<HTMLElement>("[data-reaction-count]");
-        const feedback = button.querySelector<HTMLElement>(
-            "[data-reaction-feedback]",
-        );
-
-        cancelReactionAnimations(button);
-
-        if (feedback) {
-            feedback.textContent = delta === -1 ? "-1" : "+1";
-        }
-
-        if (glow) {
-            const glowKeyframes: DOMKeyframesDefinition = {
-                opacity: nextReactedByMe
-                    ? [0.1, 0.5, 0.32]
-                    : [0.26, 0.44, 0],
-                scale: nextReactedByMe ? [0.78, 1.16, 1] : [1, 1.08, 0.82],
-            };
-
-            animateDomElement(
-                glow,
-                glowKeyframes,
-                {
-                    duration: 0.42,
-                    ease: "ease-out",
-                },
-            );
-        }
-
-        if (icon) {
-            const iconKeyframes: DOMKeyframesDefinition = {
-                scale: nextReactedByMe
-                    ? [0.88, 1.28, 1]
-                    : [1, 0.82, 1.08, 1],
-                rotate: nextReactedByMe
-                    ? [-14, 10, 0]
-                    : [0, -10, 6, 0],
-            };
-
-            animateDomElement(
-                icon,
-                iconKeyframes,
-                {
-                    duration: 0.34,
-                    ease: "ease-out",
-                },
-            );
-        }
-
-        if (count) {
-            const countKeyframes: DOMKeyframesDefinition = {
-                y: [5, -4, 0],
-                opacity: [0.45, 1, 1],
-                scale: [0.88, 1.14, 1],
-            };
-
-            animateDomElement(
-                count,
-                countKeyframes,
-                {
-                    duration: 0.3,
-                    ease: "ease-out",
-                },
-            );
-        }
-
-        if (feedback) {
-            const feedbackKeyframes: DOMKeyframesDefinition = {
-                opacity: [0, 1, 0],
-                y: [8, -2, -16],
-                scale: [0.84, 1, 1.04],
-            };
-
-            animateDomElement(
-                feedback,
-                feedbackKeyframes,
-                {
-                    duration: 0.52,
-                    ease: "ease-out",
-                },
-            );
-        }
-    }
-
-    $effect(() => {
-        const nextSignature = getReactionSignature(reactions);
-
-        if (nextSignature !== lastPropReactionSignature && !isSubmitting) {
-            currentReactions = cloneReactionSummary(reactions);
-            lastPropReactionSignature = nextSignature;
-        }
-    });
-
-    let loginHref = $derived(`/login?next=${encodeURIComponent(
-        `${page.url.pathname}${page.url.search}`,
-    )}`);
-
-    let reactionStateMap = $derived.by(() => new Map(
-            currentReactions.map((reaction) => [
-                reaction.kind,
-                {
-                    count: reaction.count,
-                    reactedByMe: reaction.reactedByMe,
-                },
-            ]),
-        ));
-
-    let displayReactions = $derived.by(() =>
-        REACTION_CONFIG.map((reaction) => {
-            const state = reactionStateMap.get(reaction.kind);
-
-            return {
-                ...reaction,
-                count: state?.count ?? 0,
-                reactedByMe: state?.reactedByMe ?? false,
-            };
-        }),
-    );
-
-    function getReactionState(kind: ReactionKind) {
-        return reactionStateMap.get(kind) ?? { count: 0, reactedByMe: false };
-    }
-
-    function getReactionButtonStyle(reaction: ReactionDisplay) {
-        const baseStyle = `--reaction-accent: ${reaction.accent}; --reaction-accent-soft: ${reaction.accentSoft};`;
-
-        if (!reaction.reactedByMe) {
-            return baseStyle;
-        }
-
-        return `${baseStyle} color: rgb(${reaction.accent}); background: rgb(${reaction.accentSoft}); box-shadow: inset 0 0 0 1px rgb(${reaction.accent} / 0.18), 0 14px 24px -22px rgb(${reaction.accent} / 0.45);`;
-    }
-
-    async function handleToggle(
-        kind: (typeof REACTION_CONFIG)[number]["kind"],
-        button: HTMLButtonElement,
-    ) {
-        if (isSubmitting) {
-            return;
-        }
-
-        if (!$sessionUser) {
-            await goto(loginHref);
-            return;
-        }
+    async function handleToggle(kind: ReactionKind) {
+        if (pending || !page.data.me) return;
 
         errorMessage = "";
-        isSubmitting = true;
-
-        const hadReacted = getReactionState(kind).reactedByMe;
-        const previousReactions = cloneReactionSummary(currentReactions);
-        const nextReactedByMe = !hadReacted;
-
-        toggleReactionPreview(kind);
-        await tick();
-        playReactionAnimation(button, hadReacted ? -1 : 1, nextReactedByMe);
+        announcement = "";
+        pending = kind;
+        const previous = current;
+        const hadReacted = previous.some((item) => item.kind === kind && item.reactedByMe);
+        current = previous.map((item) =>
+            item.kind === kind
+                ? { kind, reactedByMe: !hadReacted, count: Math.max(0, item.count + (hadReacted ? -1 : 1)) }
+                : item,
+        );
 
         try {
-            const method = hadReacted ? "DELETE" : "POST";
             const response = await fetch("/api/reactions", {
-                method,
-                headers: {
-                    "content-type": "application/json",
-                },
-                body: JSON.stringify({
-                    targetId,
-                    targetType,
-                    kind,
-                }),
+                method: hadReacted ? "DELETE" : "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ targetId, targetType, kind }),
             });
-
             const payload = (await response.json().catch(() => null)) as
                 | { message?: string; reactions?: TimelineReactionSummary[] }
                 | null;
-
-            if (!response.ok) {
-                currentReactions = previousReactions;
-                errorMessage =
-                    payload?.message ?? "リアクションの更新に失敗しました。";
+            if (!response.ok || !payload?.reactions) {
+                current = previous;
+                errorMessage = payload?.message ?? "リアクションの更新に失敗しました。";
                 return;
             }
-
-            currentReactions = cloneReactionSummary(
-                payload?.reactions ?? currentReactions,
-            );
-
-            if (invalidateKey) {
-                void invalidate(invalidateKey);
-            }
-        } catch (error) {
-            currentReactions = previousReactions;
-            errorMessage =
-                error instanceof Error
-                    ? error.message
-                    : "リアクションの更新に失敗しました。";
+            current = payload.reactions;
+            announcement = options[kind].label + (hadReacted ? "を取り消しました。" : "を送りました。");
+            if (invalidateKey) void invalidate(invalidateKey);
+        } catch {
+            current = previous;
+            errorMessage = "通信できませんでした。もう一度お試しください。";
         } finally {
-            isSubmitting = false;
+            pending = null;
         }
     }
 </script>
 
-<div class="flex flex-col gap-2">
-    <div class="grid grid-cols-5 gap-1 sm:flex sm:gap-2">
-        {#each displayReactions as reaction (reaction.kind)}
-            <button
-                class={clsx(
-                    "reaction-button group relative isolate flex min-h-10 justify-center items-center gap-1 overflow-visible rounded-full px-1 sm:px-3 py-1.5 text-sm font-medium transition-all duration-200 hover:-translate-y-0.5",
-                    reaction.reactedByMe && "is-reacted",
-                )}
-                style={getReactionButtonStyle(reaction)}
-                aria-label={reaction.label+" "+reaction.count+"件"} aria-pressed={reaction.reactedByMe}
-                title={reaction.label}
-                onclick={(event) =>
-                    handleToggle(
-                        reaction.kind,
-                        event.currentTarget as HTMLButtonElement,
-                    )}
-            >
-                <span
-                    class={clsx(
-                        "reaction-glow",
-                        reaction.reactedByMe && "is-reacted",
-                    )}
-                    data-reaction-glow
-                    aria-hidden="true"
-                ></span>
-                <reaction.icon
-                    class={clsx(
-                        "reaction-icon relative z-10 h-4 w-4",
-                        reaction.reactedByMe && "fill-current",
-                    )}
-                    data-reaction-icon
-                />
-                <span class="reaction-count relative z-10 min-w-[0.75rem]" data-reaction-count>
-                    {reaction.count || ""}
+<div class="reaction-bar">
+    <div role="group" aria-label="リアクション" class="choices">
+        {#each REACTION_KIND_VALUES as kind (kind)}
+            {@const state = current.find((item) => item.kind === kind)}
+            {@const count = state?.count ?? 0}
+            {@const selected = state?.reactedByMe ?? false}
+            {@const { label, color } = options[kind]}
+            {#snippet content()}
+                <span class="symbol" aria-hidden="true">
+                    {#if pending === kind}
+                        <LoaderCircle size={22} class="motion-safe:animate-spin" />
+                    {:else}
+                        <svg width="24" height="24" viewBox="0 0 256 256">
+                            <use href="/reactions.svg#{kind}" />
+                        </svg>
+                    {/if}
+                    {#if count}
+                        <span class="count">{count > 99 ? "99+" : count}</span>
+                    {/if}
                 </span>
-                <span class="reaction-feedback" data-reaction-feedback aria-hidden="true">
-                    +1
-                </span>
-            </button>
+                <span>{label}</span>
+                {#if selected && pending !== kind}
+                    <span class="checked" aria-hidden="true"><Check size={11} strokeWidth={3} /></span>
+                {/if}
+            {/snippet}
+            {#if page.data.me}
+                <button
+                    type="button"
+                    class="reaction-button"
+                    style:--accent={color}
+                    aria-label={`${label} ${count}件`}
+                    aria-pressed={selected}
+                    aria-busy={pending === kind}
+                    aria-disabled={pending !== null}
+                    title={selected ? label + "を取り消す" : label + "を送る"}
+                    onclick={() => handleToggle(kind)}
+                >
+                    {@render content()}
+                </button>
+            {:else}
+                <a
+                    href={loginHref}
+                    class="reaction-button"
+                    style:--accent={color}
+                    aria-label={`${label} ${count}件、ログインしてリアクションする`}
+                    title="ログインしてリアクションする"
+                >
+                    {@render content()}
+                </a>
+            {/if}
         {/each}
     </div>
-
+    <span class="sr-only" role="status">{pending ? options[pending].label + "を更新中" : announcement}</span>
     {#if errorMessage}
-        <p class="text-xs text-rose-600">{errorMessage}</p>
+        <p role="alert" class="mt-2 text-sm text-rose-700">{errorMessage}</p>
     {/if}
 </div>
 
 <style>
+    .reaction-bar {
+        container-type: inline-size;
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .choices {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: clamp(0.25rem, 1.6cqi, 0.625rem);
+        max-width: 37rem;
+    }
+
     .reaction-button {
-        transform: translateZ(0);
-        color: rgb(107 114 128);
-        background: rgb(255 255 255);
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 3.5rem;
+        padding: 0.25rem 0;
+        gap: 0.125rem;
+        background: white;
+        color: #293344;
+        border: 1px solid #cfd6e0;
+        border-radius: 0.625rem;
+        font-size: clamp(0.65rem, 4.3cqi, 0.8125rem);
+        line-height: 1.3;
+        font-weight: 600;
+        transition: border-color 150ms, background-color 150ms;
     }
 
-    .reaction-button:hover {
-        background: rgb(249 250 251);
+    .symbol {
+        display: inline-flex;
+        align-items: center;
+        height: 1.5rem;
+        color: var(--accent);
     }
 
-    .reaction-button.is-reacted {
-        color: rgb(var(--reaction-accent));
-        background: rgb(var(--reaction-accent-soft));
-        box-shadow:
-            0 0 0 1px rgb(var(--reaction-accent) / 0.18) inset,
-            0 14px 24px -22px rgb(var(--reaction-accent) / 0.45);
+    .count {
+        color: #344054;
+        font-size: 0.6875rem;
+        font-variant-numeric: tabular-nums;
+        margin-left: 0.125rem;
     }
 
-    .reaction-button.is-reacted:hover {
-        background: rgb(var(--reaction-accent-soft));
-    }
-
-    .reaction-glow {
+    .checked {
         position: absolute;
-        inset: -1px;
-        border-radius: 9999px;
-        pointer-events: none;
-        opacity: 0;
-        transform: scale(0.65);
-        background:
-            radial-gradient(
-                circle at center,
-                rgba(255, 255, 255, 0.96) 0%,
-                rgb(var(--reaction-accent) / 0.28) 42%,
-                rgb(var(--reaction-accent) / 0) 74%
-            );
+        top: -0.25rem;
+        right: -0.125rem;
+        padding: 0.125rem;
+        border-radius: 50%;
+        color: white;
+        background-color: var(--accent);
     }
 
-    .reaction-glow.is-reacted {
-        opacity: 0.32;
-        transform: scale(1);
+    @media (hover: hover) {
+        .reaction-button:hover {
+            border-color: var(--accent);
+            background-color: color-mix(in srgb, var(--accent) 4%, white);
+        }
     }
 
-    .reaction-feedback {
-        position: absolute;
-        top: -0.75rem;
-        left: 50%;
-        z-index: 20;
-        pointer-events: none;
-        font-size: 0.7rem;
-        font-weight: 700;
-        color: rgb(var(--reaction-accent));
-        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
-        opacity: 0;
-        transform: translate(-50%, 0.35rem) scale(0.85);
+    .reaction-button[aria-pressed="true"] {
+        border-color: var(--accent);
+        background-color: color-mix(in srgb, var(--accent) 9%, white);
+    }
+
+    .reaction-button[aria-busy="true"] {
+        cursor: wait;
+    }
+
+    @container (width < 18rem) {
+        .symbol svg {
+            width: 1.25rem;
+        }
+        .count {
+            margin-left: 0;
+        }
+    }
+
+    @container (min-width: 35rem) {
+        .reaction-button {
+            flex-direction: row;
+            gap: 0.375rem;
+            min-height: 2.75rem;
+            font-size: 0.875rem;
+        }
+
+        .symbol:has(.count) svg {
+            width: 1.25rem;
+        }
     }
 </style>

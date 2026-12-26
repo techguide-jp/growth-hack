@@ -5,6 +5,7 @@
         getProjectStatusInfo,
     } from "$lib/constants/project";
     import type { ProjectHelpType, ProjectStage, ProjectStatus } from "$lib/shared/domain";
+    import UserAvatar from "$lib/components/shared/UserAvatar.svelte";
     import { Calendar, Tag } from "lucide-svelte";
     import { formatDistanceToNow } from "date-fns";
     import { ja } from "date-fns/locale";
@@ -32,10 +33,7 @@
 
     let { project }: Props = $props();
 
-    let owner = $derived({
-        name: project.ownerName ?? "ユーザー",
-        avatarUrl: project.ownerAvatarUrl ?? "/avatar.svg",
-    });
+    let ownerName = $derived(project.ownerName ?? "ユーザー");
     let statusInfo = $derived(getProjectStatusInfo(project.status));
     let stageInfo = $derived(getProjectStageInfo(project.projectStage ?? null));
     let oneLiner = $derived(project.oneLiner ?? project.summary ?? "");
@@ -64,10 +62,10 @@
                 class="px-2 py-1 text-xs font-bold rounded border {statusInfo.badgeClass}"
                 title={statusInfo.description}>{statusInfo.label}</span
             >
-            <img src={owner?.avatarUrl} alt="" class="w-6 h-6 rounded-full" />
+            <UserAvatar userId={project.ownerId} name={ownerName} src={project.ownerAvatarUrl} size={24} />
             <a
                 href="/users/{project.ownerId}"
-                class="relative z-10 text-xs text-gray-600 hover:underline">{owner.name}</a
+                class="relative z-10 text-xs text-gray-600 hover:underline">{ownerName}</a
             >
             <span class="text-xs text-gray-300">|</span>
             <span class="text-xs text-gray-500 flex items-center">

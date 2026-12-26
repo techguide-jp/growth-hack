@@ -7,6 +7,7 @@
     import ActivityGraph from "$lib/components/shared/ActivityGraph.svelte";
     import Follow from "$lib/components/shared/Follow.svelte";
     import ReactionBar from "$lib/components/shared/ReactionBar.svelte";
+    import UserAvatar from "$lib/components/shared/UserAvatar.svelte";
     import type { PageProps } from "./$types";
     import {
         getProjectHelpTypeInfo,
@@ -210,10 +211,10 @@
                     href="/users/{project.ownerId}"
                     class="flex items-center gap-3 mb-6 p-3 bg-gray-50 rounded-lg inline-flex hover:bg-gray-100 transition-colors"
                 >
-                    <img
-                        src={project.ownerAvatarUrl || "/avatar.svg"}
-                        alt=""
-                        class="w-10 h-10 rounded-full"
+                    <UserAvatar
+                        userId={project.ownerId}
+                        name={project.ownerName || "ユーザー"}
+                        src={project.ownerAvatarUrl}
                     />
                     <div>
                         <div class="text-xs text-gray-500">オーナー</div>
