@@ -18,6 +18,7 @@ globalThis.fetch = async (input, options) => {
         ...event,
         id: "future",
         title: "共同主催テスト会",
+        heroImageUrl: "https://ticketcraft.jp/images/test-event.webp",
         eventDate: "2099-03-30T02:00:00Z",
       },
       {

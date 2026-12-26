@@ -7,8 +7,27 @@ const eventSchema = z.object({
   title: z.string().trim().min(1),
   eventDate: z.iso.datetime({ offset: true }),
   venueName: z.string().trim().nullable(),
+  heroImageUrl: z.string().nullish().catch(null),
   status: z.enum(["active", "closed"]),
 });
+
+function eventImageUrl(value: string | null | undefined) {
+  const url = value && URL.parse(value);
+  if (
+    !url ||
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.port
+  )
+    return null;
+  const site = url.origin === origin;
+  if (site && url.pathname.startsWith("/images/")) return url.href;
+  const blob = url.hostname.endsWith(".public.blob.vercel-storage.com");
+  return (site || blob) && url.pathname.startsWith("/event-hero-images/")
+    ? url.href
+    : null;
+}
 
 async function fetchEvents() {
   const response = await fetch(eventsUrl, {
@@ -32,6 +51,7 @@ async function fetchEvents() {
         startAt: new Date(eventDate),
         href: `${origin}/events/${id}`,
         venueName,
+        heroImageUrl: eventImageUrl(result.data.heroImageUrl),
         closed: status === "closed",
       },
     ];

@@ -1,5 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
+const eventImage = "https://ticketcraft.jp/images/test-event.webp";
+
+test.beforeEach(async ({ page }) => {
+  await page.route(eventImage, (route) =>
+    route.fulfill({ path: "src/lib/assets/community-workbench-small.webp" }),
+  );
+});
+
 async function login(page: Page, userId: string) {
   if (!process.env.E2E_COOKIES)
     throw new Error("pnpm test:e2e から起動してください。");
@@ -401,6 +409,11 @@ test("開催予定には共同主催を含め、外部イベントと投稿先�
       "https://ticketcraft.jp/events/future",
     );
     await expect(link).toContainText("11:00");
+    const thumbnail = link.locator("img");
+    await expect(thumbnail).toHaveAttribute("src", eventImage);
+    await thumbnail.scrollIntoViewIfNeeded();
+    await thumbnail.evaluate((img: HTMLImageElement) => img.decode());
+    await expect(thumbnail).toHaveCSS("object-fit", "contain");
     await expect(
       page.getByText("過去のテスト会", { exact: false }),
     ).toHaveCount(0);
@@ -410,6 +423,24 @@ test("開催予定には共同主催を含め、外部イベントと投稿先�
   }
   await page.locator('main a[href="/events/ev1"]').click();
   await expect(page).toHaveURL(/\/events\/ev1$/);
+});
+
+test("サムネイルを読み込めないときもイベントの日時とリンクを残す", async ({
+  page,
+}) => {
+  await login(page, "u1");
+  await page.route(eventImage, (route) => route.fulfill({ status: 404 }));
+  const failed = page.waitForResponse(eventImage);
+  await visit(page, "/events");
+  expect((await failed).status()).toBe(404);
+  const link = page.getByRole("link", { name: /共同主催テスト会/ });
+  await expect(link.locator("img")).toHaveCount(0);
+  await expect(link).toContainText("11:00");
+  await expect(link).toHaveAttribute(
+    "href",
+    "https://ticketcraft.jp/events/future",
+  );
+  await expect(page.locator('main a[href="/events/ev1"] img')).toHaveCount(0);
 });
 
 test("管理画面でイベントを下書きから公開し、イベント限定の告知を表示", async ({
