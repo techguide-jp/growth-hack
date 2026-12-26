@@ -1,13 +1,39 @@
 <script lang="ts">
+  import { afterNavigate, invalidateAll } from "$app/navigation";
   import type { PageProps } from "./$types";
-  let { data }: PageProps = $props();
-  import ApiForm from "$lib/components/shared/ApiForm.svelte";
   import { when } from "$lib/shared/dates";
   import { NOTIFICATION_SETTINGS_PATH } from "$lib/shared/settings";
-  import { ArrowRight, Settings, Bell } from "lucide-svelte";
+  import { ArrowRight, Settings, Bell, LoaderCircle } from "lucide-svelte";
+
+  let { data }: PageProps = $props();
+  let hasUnread = $derived(data.unreadNotifications > 0 || data.items.some((item) => !item.readAt));
+  let pending = $state(false);
+  let failed = $state(false);
+
+  async function markAllRead() {
+    if (document.hidden || !hasUnread || pending) return;
+    pending = true;
+    try {
+      const res = await fetch("/api/notifications/read", { method: "POST", keepalive: true });
+      if (!res.ok) {
+        failed = true;
+        return;
+      }
+      await invalidateAll();
+      failed = false;
+    } catch {
+      failed = true;
+    } finally {
+      pending = false;
+    }
+  }
+
+  // リンクの先読みでは既読にせず、一覧が実際に表示された時に更新する。
+  afterNavigate(() => { void markAllRead(); });
 </script>
 
 <svelte:head><title>通知 | Growth Hack</title></svelte:head>
+<svelte:document onvisibilitychange={() => { if (!failed) void markAllRead(); }} />
 
 <div class="max-w-3xl mx-auto space-y-5">
   <div class="row">
@@ -17,15 +43,21 @@
     </a>
   </div>
   <div class="row justify-between">
-    {#if data.unreadNotifications}
-      <span class="text-sm font-semibold text-indigo-700" role="status">未読 {data.unreadNotifications}件</span>
-      {#if data.unreadNotifications > 1 || !data.items.some((item) => !item.readAt)}
-        <ApiForm
-          endpoint="/api/notifications/read"
-          label="すべて既読にする"
-          secondary
-        />
-      {/if}
+    {#if hasUnread && failed}
+      {#if !pending}<p class="text-sm text-rose-700" role="alert">通知の既読状態を更新できませんでした。</p>{/if}
+      <button
+        type="button"
+        class="secondary min-h-11 min-w-28"
+        disabled={pending}
+        aria-busy={pending}
+        onclick={markAllRead}
+      >
+        {#if pending}<LoaderCircle size={16} class="motion-safe:animate-spin" aria-hidden="true" />更新中…{:else}再試行{/if}
+      </button>
+    {:else if pending}
+      <span class="muted" role="status">通知を既読にしています…</span>
+    {:else if hasUnread}
+      <span class="text-sm font-semibold text-indigo-700" role="status">未読の通知があります</span>
     {:else}
       <span class="muted" role="status">未読はありません</span>
     {/if}
@@ -38,8 +70,8 @@
           {#if !item.readAt}<strong class="text-indigo-700 mr-2">未読</strong>{/if}{when(item.createdAt)}
         </p>
         <p id="notice-{item.id}" class={item.readAt ? "text-gray-700" : "font-semibold"}>{item.text}</p>
-        <div class="row justify-between">
-          {#if item.href !== "/notifications"}
+        {#if item.href !== "/notifications"}
+          <div class="row">
             <a
               href={item.href}
               data-sveltekit-preload-data="tap"
@@ -50,17 +82,8 @@
             >
               {conversation ? "会話を開く" : "詳細を見る"}<ArrowRight size={16} />
             </a>
-          {/if}
-          {#if !item.readAt}
-            <div class="relative">
-              <ApiForm
-                label="既読にする"
-                endpoint="/api/notifications/{item.id}/read"
-                secondary
-              />
-            </div>
-          {/if}
-        </div>
+          </div>
+        {/if}
       </article>
     {:else}<p class="muted flex flex-col items-center gap-3 p-8"><Bell size={24} />まだ通知はありません。</p>{/each}
   </div>

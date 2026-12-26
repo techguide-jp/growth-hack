@@ -2,9 +2,10 @@
     import { invalidate } from "$app/navigation";
     import { page } from "$app/state";
     import { sessionUser } from "$lib/stores/session";
+    import UserAvatar from "$lib/components/shared/UserAvatar.svelte";
     import type { CommentTargetType } from "$lib/shared/domain";
     import type { TimelineCommentView } from "$lib/shared/timeline";
-    import { Send, Star, Check } from "lucide-svelte";
+    import { Send, Star, Check, MessageCircle, LoaderCircle } from "lucide-svelte";
     import clsx from "clsx";
     import { formatDistanceToNow } from "date-fns";
     import { ja } from "date-fns/locale";
@@ -288,7 +289,7 @@
     }
 </script>
 
-<div class="mt-3 pt-2">
+<div class="mt-3">
     {#if hasMore && !showAll}
         <button
             class="text-xs text-gray-500 hover:text-indigo-600 mb-2 disabled:opacity-60"
@@ -303,7 +304,7 @@
         </button>
     {/if}
 
-    <div class="space-y-3 mb-3">
+    <div class="space-y-3 not-empty:mb-3">
         {#each visibleComments as comment (comment.id)}
             {@const isAccepted = comment.id === localAcceptedCommentId}
 
@@ -313,11 +314,11 @@
                     isAccepted && "bg-green-50 p-2 rounded-lg -mx-2",
                 )}
             >
-                <img
-                    src={comment.author.avatarUrl ||
-                        "/avatar.svg"}
-                    alt=""
-                    class="w-8 h-8 rounded-full bg-gray-200 flex-shrink-0"
+                <UserAvatar
+                    userId={comment.author.id}
+                    name={comment.author.displayName}
+                    src={comment.author.avatarUrl}
+                    size={32}
                 />
                 <div class="flex-1">
                     <div class="flex justify-between items-start">
@@ -355,38 +356,43 @@
     </div>
 
     {#if $sessionUser}
-        <div class="relative">
+        <div class="flex min-w-0 items-center gap-2">
             <input
                 type="text"
                 bind:value={newCommentBody}
-                aria-label="コメントを書く" placeholder="コメントを書く..."
-                class="w-full text-sm rounded-full border-gray-300 pl-4 pr-10 py-2 focus:ring-indigo-500 focus:border-indigo-500 bg-gray-50 hover:bg-white transition-colors"
-                        onkeydown={(event) => {
-                            if (event.key === "Enter" && !event.isComposing) {
-                                event.preventDefault();
-                                void handleAdd();
-                            }
-                        }}
+                aria-label="コメントを書く"
+                placeholder="コメントを書く…"
+                class="min-h-11 min-w-0 flex-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 hover:bg-white focus:bg-white sm:text-sm"
+                onkeydown={(event) => {
+                    if (event.key === "Enter" && !event.isComposing) {
+                        event.preventDefault();
+                        void handleAdd();
+                    }
+                }}
             />
             <button
-                aria-label={isSubmitting?"コメント送信中":"コメントを送信"} aria-busy={isSubmitting} class="absolute right-0 top-0 min-w-10 min-h-10 grid place-items-center text-indigo-600 hover:text-indigo-800 disabled:opacity-50"
+                type="button"
+                aria-label={isSubmitting ? "コメント送信中" : "コメントを送信"}
+                aria-busy={isSubmitting}
+                class="inline-flex min-h-11 w-21 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-blue-700 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-default disabled:bg-gray-100 disabled:text-gray-600"
                 disabled={!newCommentBody.trim() || isSubmitting}
                 onclick={handleAdd}
             >
-                {#if isSubmitting}…{:else}<Send class="w-4 h-4" />{/if}
+                {#if isSubmitting}
+                    <LoaderCircle size={16} class="motion-safe:animate-spin" aria-hidden="true" />送信中
+                {:else}
+                    <Send size={16} aria-hidden="true" />送信
+                {/if}
             </button>
         </div>
     {:else}
-        <div class="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-3 text-sm text-gray-600">
-            コメントするには
-            <a href={loginHref} class="font-medium text-indigo-600 hover:underline">
-                ログイン
-            </a>
-            してください。
+        <div class="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-3 text-sm text-gray-600">
+            <MessageCircle size={17} class="shrink-0" aria-hidden="true" />
+            <span>コメントするには<a href={loginHref} class="font-semibold text-blue-700 hover:underline">ログイン</a>してください。</span>
         </div>
     {/if}
 
     {#if errorMessage}
-        <p class="mt-2 text-xs text-rose-600">{errorMessage}</p>
+        <p role="alert" class="mt-2 text-sm text-rose-700">{errorMessage}</p>
     {/if}
 </div>

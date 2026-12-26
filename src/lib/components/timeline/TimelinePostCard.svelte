@@ -1,12 +1,13 @@
 <script lang="ts">
     import ReactionBar from "$lib/components/shared/ReactionBar.svelte";
+    import UserAvatar from "$lib/components/shared/UserAvatar.svelte";
     import CommentSection from "./CommentSection.svelte";
     import {
         TIMELINE_INVALIDATION_KEY,
         TIMELINE_POST_LABELS,
         type TimelinePostView,
     } from "$lib/shared/timeline";
-    import { CheckCircle, Clock, MessageSquareText } from "lucide-svelte";
+    import { ArrowRight, CheckCircle, Clock } from "lucide-svelte";
     import { formatDistanceToNow } from "date-fns";
     import { ja } from "date-fns/locale";
 
@@ -54,11 +55,7 @@
 >
     <div class="flex items-start justify-between gap-2 mb-3">
         <div class="flex min-w-0 items-center gap-3">
-            <img
-                src={post.author.avatarUrl || "/avatar.svg"}
-                alt=""
-                class="w-10 h-10 shrink-0 rounded-full border border-gray-100"
-            />
+            <UserAvatar userId={post.author.id} name={post.author.displayName} src={post.author.avatarUrl} />
             <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                     <a
@@ -152,10 +149,9 @@
         {#if showDetailLink}
             <a
                 href={detailHref}
-                class="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-500"
+                class="inline-flex min-h-8 shrink-0 items-center justify-center gap-1 self-end text-sm font-semibold text-blue-700 hover:underline md:min-h-11 md:self-center md:border-l md:border-gray-200 md:pl-3"
             >
-                <MessageSquareText class="w-4 h-4" />
-                詳細を見る
+                詳細を見る <ArrowRight size={16} aria-hidden="true" />
             </a>
         {/if}
     </div>
