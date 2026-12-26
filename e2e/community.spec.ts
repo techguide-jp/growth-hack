@@ -357,16 +357,26 @@ test("下書きの作成から公開、公開取り下げと再公開までを�
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}/);
   const path = new URL(page.url()).pathname;
   const id = path.split("/").at(-1);
+  const guild = page.getByRole("link", { name: /試用・仲間募集の例へ/ });
+  await expect(guild).toHaveCount(0);
   const url = "/api/timeline/project-created-" + id;
   expect((await page.request.get(url)).status()).toBe(404);
   await visit(page, path + "/edit");
   await page.getByRole("button", { name: "公開する", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(path + "(?:\\?|$)"));
+  await expect(guild).toBeVisible();
+  await expect(guild).toHaveAttribute(
+    "href",
+    "https://guild.valuegate.tech/quests",
+  );
+  await expect(guild).toHaveAttribute("rel", /noreferrer/);
+  await expect(guild).toHaveAttribute("referrerpolicy", "no-referrer");
   const first = (await (await page.request.get(url)).json()).post;
   expect(first.title).toBe("継続開発のテスト作品");
   await visit(page, path + "/edit");
   await page.getByRole("button", { name: "下書きに戻す" }).click();
   await expect(page).toHaveURL(new RegExp(path + "(?:\\?|$)"));
+  await expect(guild).toHaveCount(0);
   expect((await page.request.get(url)).status()).toBe(404);
   await visit(page, path + "/edit");
   await page.locator("#title").fill("再公開後の作品");
