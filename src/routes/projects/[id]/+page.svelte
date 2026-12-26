@@ -407,6 +407,25 @@
                     </section>
                 {/if}
 
+                {#if project.status === "published"}
+                    <section class="rounded-2xl border border-indigo-100 bg-indigo-50 p-5">
+                        <h3 class="text-lg font-bold text-gray-900">協力してくれる人を探す</h3>
+                        <p class="mt-2 text-sm leading-6 text-gray-700">
+                            アプリの試用を頼むときや、開発仲間を募るときの文例をValueGate Guildで読めます。募集と応募は現在、招待制です。
+                        </p>
+                        <a
+                            class="mt-2 inline-flex min-h-11 items-center gap-2 font-semibold text-indigo-800 underline underline-offset-4 hover:text-indigo-950"
+                            href="https://guild.valuegate.tech/quests"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            referrerpolicy="no-referrer"
+                        >
+                            試用・仲間募集の例へ<span class="sr-only">（新しいタブで開く）</span>
+                            <span aria-hidden="true">↗</span>
+                        </a>
+                    </section>
+                {/if}
+
                 {#if project.tags.length > 0}
                     <section class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
                         <h3 class="text-xl font-bold text-gray-900">使用技術・タグ</h3>
