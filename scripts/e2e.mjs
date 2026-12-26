@@ -69,6 +69,8 @@ try {
   for (const userId of ["u1", "u2", "u3"])
     cookies[userId] = (await ctx.test.login({ userId })).cookies;
   app = start([
+    "--import",
+    "./scripts/e2e-ticketcraft.mjs",
     "node_modules/vite/bin/vite.js",
     "--host",
     "127.0.0.1",

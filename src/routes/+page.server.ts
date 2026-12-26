@@ -1,10 +1,8 @@
 import { notices } from "$lib/server/community/events";
 import { activitySummary } from "$lib/server/community/activity";
 import { openProjects } from "$lib/server/community/collaboration";
-import {
-  listProjectChoices,
-  listPublishedEvents,
-} from "$lib/server/repositories/discovery";
+import { listProjectChoices } from "$lib/server/repositories/discovery";
+import { loadEventSchedule } from "$lib/server/community/event-schedule";
 import type { PageServerLoad } from "./$types";
 import { listProjects } from "$lib/server/repositories/projects";
 import { listTimelinePosts } from "$lib/server/repositories/timeline";
@@ -17,7 +15,7 @@ export const load: PageServerLoad = async (event) => {
     recentPosts,
     recentProjects,
     myProjects,
-    events,
+    { rooms, schedule },
     openings,
     announcements,
   ] = await Promise.all([
@@ -32,14 +30,15 @@ export const load: PageServerLoad = async (event) => {
     event.locals.user && event.locals.isOnboarded
       ? listProjectChoices(event.locals.user.id)
       : [],
-    listPublishedEvents(),
+    loadEventSchedule(),
     openProjects(),
     notices(),
   ]);
 
   return {
     myProjects,
-    events: events.map(({ id, title, startAt }) => ({ id, title, startAt })),
+    events: rooms.map(({ id, title }) => ({ id, title })),
+    schedule,
     openings,
     activity: activitySummary(recentPosts, 5),
     notices: announcements.slice(0, 3),

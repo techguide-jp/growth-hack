@@ -2,6 +2,7 @@
   import { focusOrder, focusLabels } from "$lib/shared/focus";
   import { TIMELINE_POST_LABELS } from "$lib/shared/timeline";
   import Notices from "$lib/components/events/Notices.svelte";
+  import EventSchedule from "$lib/components/events/EventSchedule.svelte";
   import { when } from "$lib/shared/dates";
   import ProjectCard from "$lib/components/projects/ProjectCard.svelte";
   import TimelinePostCard from "$lib/components/timeline/TimelinePostCard.svelte";
@@ -85,13 +86,7 @@
             {:else}<p class="muted">現在募集中の作品はありません。</p>{/each}
           </section>
         {:else}
-          <section class="panel">
-            <h2 class="section-title">イベント</h2>
-            {#each data.events.slice(0, 4) as event}<a class="link block py-2" href="/events/{event.id}"
-                >{event.title}　<span class="muted">{when(event.startAt)}</span></a
-              >
-            {:else}<p class="muted">公開中のイベントはありません。</p>{/each}
-          </section>
+          <EventSchedule schedule={data.schedule} limit={4} />
         {/if}
       {/each}
     </div>

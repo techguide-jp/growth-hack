@@ -379,6 +379,29 @@ test("下書きの作成から公開、公開取り下げと再公開までを�
   });
 });
 
+test("開催予定には共同主催を含め、外部イベントと投稿先のルームを区別する", async ({
+  page,
+}) => {
+  await login(page, "u1");
+  for (const path of ["/", "/dashboard", "/timeline", "/events"]) {
+    await visit(page, path);
+    const link = page.getByRole("link", { name: /共同主催テスト会/ });
+    await expect(link).toHaveAttribute(
+      "href",
+      "https://ticketcraft.jp/events/future",
+    );
+    await expect(link).toContainText("11:00");
+    await expect(
+      page.getByText("過去のテスト会", { exact: false }),
+    ).toHaveCount(0);
+    await expect(
+      page.locator("option").filter({ hasText: "共同主催テスト会" }),
+    ).toHaveCount(0);
+  }
+  await page.locator('main a[href="/events/ev1"]').click();
+  await expect(page).toHaveURL(/\/events\/ev1$/);
+});
+
 test("管理画面でイベントを下書きから公開し、イベント限定の告知を表示", async ({
   page,
 }) => {
@@ -388,8 +411,9 @@ test("管理画面でイベントを下書きから公開し、イベント限�
   const create = page.locator("details").first();
   await create.getByLabel("イベント名").fill("年末開発会");
   await create.getByLabel("イベント説明").fill("活動報告を共有します。");
-  await create.locator("input[name=startAt]").fill("2026-12-29T10:00");
-  await create.locator("input[name=endAt]").fill("2026-12-29T18:00");
+  const year = new Date().getFullYear() + 1;
+  await create.locator("input[name=startAt]").fill(`${year}-12-29T10:00`);
+  await create.locator("input[name=endAt]").fill(`${year}-12-29T18:00`);
   await create.getByRole("button", { name: "イベントを作成" }).click();
   const details = page.locator("details").filter({ hasText: "年末開発会" });
   await expect(details).toHaveCount(1);
