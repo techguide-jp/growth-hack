@@ -51,10 +51,10 @@
     {@render status()}
   </div>
 {:else}
-  <div class="grid gap-5 sm:grid-cols-2">
+  <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
     {#each schedule.items as item, i}
       <a href={item.href} class="panel flex flex-col overflow-hidden p-0 wrap-anywhere hover:border-indigo-500 sm:p-0">
-        {@render thumbnail(item, i < 2)}
+        {@render thumbnail(item, i < 3)}
         <div class="flex grow flex-col gap-2 p-4 sm:p-5">
           <p class="muted">
             <time datetime={item.startAt.toISOString()}>{when(item.startAt)}</time>
@@ -64,7 +64,7 @@
               ・受付終了
             {/if}
           </p>
-          <h2 class="text-lg font-bold text-indigo-900">{item.title}</h2>
+          <h2 class="text-lg font-bold text-balance text-indigo-900">{item.title}</h2>
           {#if "venueName" in item}
             {#if item.venueName}<p class="text-sm text-gray-700">{item.venueName}</p>{/if}
             <span class="link mt-auto flex items-center gap-1 pt-2">TicketCraftで詳細を見る <ArrowUpRight size={16} /></span>
